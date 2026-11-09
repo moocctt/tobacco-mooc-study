@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black">
+        <meta name="screen-orientation" content="portrait">
+        <meta name="format-detection" content="telephone=no">
+        <meta name="full-screen" content="yes">
+        <meta name="hotcss" content="initial-dpr=1">
+        <meta name="x5-fullscreen" content="true">
+        <title>&#x8DF3;&#x8F6C;&#x4E2D;...</title>
+        <script>
+        (function(factory){var registeredInModuleLoader=false;if(typeof define==="function"&&define.amd){define(factory);registeredInModuleLoader=true}if(typeof exports==="object"){module.exports=factory();registeredInModuleLoader=true}if(!registeredInModuleLoader){var OldCookies=window.Cookies;var api=window.Cookies=factory();api.noConflict=function(){window.Cookies=OldCookies;return api}}}(function(){function extend(){var i=0;var result={};for(;i<arguments.length;i++){var attributes=arguments[i];for(var key in attributes){result[key]=attributes[key]}}return result}function init(converter){function api(key,value,attributes){var result;if(typeof document==="undefined"){return}if(arguments.length>1){attributes=extend({path:"/"},api.defaults,attributes);if(typeof attributes.expires==="number"){var expires=new Date();expires.setMilliseconds(expires.getMilliseconds()+attributes.expires*86400000);attributes.expires=expires}attributes.expires=attributes.expires?attributes.expires.toUTCString():"";try{result=JSON.stringify(value);if(/^[\{\[]/.test(result)){value=result}}catch(e){
+           
+        }if(!converter.write){value=encodeURIComponent(String(value)).replace(/%(23|24|26|2B|3A|3C|3E|3D|2F|3F|40|5B|5D|5E|60|7B|7D|7C)/g,decodeURIComponent)}else{value=converter.write(value,key)}key=encodeURIComponent(String(key));key=key.replace(/%(23|24|26|2B|5E|60|7C)/g,decodeURIComponent);key=key.replace(/[\(\)]/g,escape);var stringifiedAttributes="";for(var attributeName in attributes){if(!attributes[attributeName]){continue}stringifiedAttributes+="; "+attributeName;if(attributes[attributeName]===true){continue}stringifiedAttributes+="="+attributes[attributeName]}localStorage.setItem("save_cookie",key+"="+value);return(document.cookie=key+"="+value+stringifiedAttributes)}if(!key){result={}}var cookies=document.cookie?document.cookie.split("; "):[];var rdecode=/(%[0-9A-Z]{2})+/g;var i=0;for(;i<cookies.length;i++){var parts=cookies[i].split("=");var cookie=parts.slice(1).join("=");if(cookie.charAt(0)==='"'){cookie=cookie.slice(1,-1)}try{var name=parts[0].replace(rdecode,decodeURIComponent);cookie=converter.read?converter.read(cookie,name):converter(cookie,name)||cookie.replace(rdecode,decodeURIComponent);if(this.json){try{cookie=JSON.parse(cookie)}catch(e){
+             
+        }}if(key===name){result=cookie;break}if(!key){result[name]=cookie}}catch(e){
+            
+        }}return result}api.set=api;api.get=function(key){return api.call(api,key)};api.getJSON=function(){return api.apply({json:true},[].slice.call(arguments))};api.defaults={};api.remove=function(key,attributes){api(key,"",extend(attributes,{expires:-1}))};api.withConverter=init;return api}return init(function(){})}));
+    
+        </script>
+        <style>
+            .loading-icon *{box-sizing:border-box}#eLoading{width:100%;height:100%;position:fixed;top:0;left:0;display:none;z-index:999999}#eLoading.alsc.init{background:#fff}#eLoading .loading-icon{background-repeat:no-repeat;background-position:center center;display:block;position:absolute;opacity:0;top:0;left:0;width:100%;height:100%}#eLoading,#eLoading .loading-icon{display:block;opacity:1;background:transparent}.loading-icon .material-icon .spinner{width:50px;height:50px;position:absolute;top:0;left:0;right:0;bottom:0;margin:auto}.loading-icon .material-icon .spinner{-webkit-animation:material-rotate-all 1s linear infinite;animation:material-rotate-all 1s linear infinite}.loading-icon .material-icon .spinner .left-side,.loading-icon .material-icon .spinner .right-side{-webkit-animation:material-fade-in-first 1.2s linear infinite alternate;animation:material-fade-in-first 1.2s linear infinite alternate}.loading-icon .material-icon .spinner.color-2 .left-side,.loading-icon .material-icon .spinner.color-2 .right-side{-webkit-animation:material-fade-in-second 1.2s linear infinite alternate;animation:material-fade-in-second 1.2s linear infinite alternate}.loading-icon .material-icon .left-side,.loading-icon .material-icon .right-side{width:50%;height:100%;position:absolute;top:0;overflow:hidden}.loading-icon .material-icon .left-side{left:0}.loading-icon .material-icon .right-side{right:0}.loading-icon .material-icon .bar{width:100%;height:100%;-webkit-border-radius:200px;border-radius:200px 0 0 200px;border:4px solid #666;position:relative}.loading-icon .material-icon .bar:after{content:"";width:4px;height:4px;display:block;background:#666;position:absolute;-webkit-border-radius:4px;border-radius:4px}.loading-icon .material-icon .right-side .bar{-webkit-border-radius:0;border-radius:0 200px 200px 0;border-left:none;-webkit-transform:rotate(-10deg);-webkit-transform-origin:left center;transform:rotate(-10deg);transform-origin:left center;-webkit-animation:material-rotate-right .75s linear infinite alternate;animation:material-rotate-right .75s linear infinite alternate}.loading-icon .material-icon .right-side .bar:after{bottom:-4px;left:-3px}.loading-icon .material-icon .left-side .bar{border-right:0;-webkit-transform:rotate(10deg);transform:rotate(10deg);-webkit-transform-origin:right center;transform-origin:right center;-webkit-animation:material-rotate-left .75s linear infinite alternate;animation:material-rotate-left .75s linear infinite alternate}.loading-icon .material-icon .left-side .bar:after{bottom:-4px;right:-3px}@-webkit-keyframes material-rotate-left{to{-webkit-transform:rotate(30deg)}from{-webkit-transform:rotate(175deg)}}@-webkit-keyframes material-rotate-right{from{-webkit-transform:rotate(-175deg)}to{-webkit-transform:rotate(-30deg)}}@keyframes material-rotate-left{to{transform:rotate(30deg)}from{transform:rotate(175deg)}}@keyframes material-rotate-right{from{transform:rotate(-175deg)}to{transform:rotate(-30deg)}}@-webkit-keyframes material-rotate-all{from{-webkit-transform:rotate(0)}to{-webkit-transform:rotate(-360deg)}}@keyframes material-rotate-all{from{transform:rotate(0)}to{transform:rotate(-360deg)}}@-webkit-keyframes material-fade-in-first{from{opacity:1}to{opacity:0}}@keyframes material-fade-in-first{from{opacity:1}to{opacity:0}}@-webkit-keyframes material-fade-in-second{from{opacity:0}to{opacity:1}}@keyframes material-fade-in-second{from{opacity:0}to{opacity:1}}.loading-icon .material-icon{top:50%;height:65px;width:65px;position:relative;margin:-32px auto 0 auto;display:block}.loading-icon .material-icon .bar:after{background-color:#000}.loading-icon .material-icon .bar{border-color:#000}#eLoading.on{animation:loadon .75s linear;-webkit-animation:loadon .75s linear}@keyframes loadon{0%{opacity:1}100%{opacity:0}}@-webkit-keyframes loadon{0%{opacity:1}100%{opacity:0}}#eLoading.loaded{opacity:0;transition:opacity ease 1s;-webkit-transition:opacity ease 1s}::-webkit-scrollbar-thumb:horizontal{background-color:#f07}
+        </style>
+    </head>
+    <body><script src="cordova.js"></script>
+        <div id="eLoading" class="alsc init">
+            <div class="loading-icon">
+                <div class="material-icon">
+                    <div class="spinner">
+                        <div class="right-side">
+                            <div class="bar"></div>
+                        </div>
+                        <div class="left-side">
+                            <div class="bar"></div>
+                        </div>
+                    </div>
+                    <div class="spinner color-2">
+                        <div class="right-side">
+                            <div class="bar"></div>
+                        </div>
+                        <div class="left-side">
+                            <div class="bar"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="eRes"></div>
+      <script>
+
+        (function(){
+              
+            var wcHelp = {
+
+                web_url : location.origin + '/app/wechat/?controlsSwitch=#',
+
+                saveCookie : function(tokenType,accessToken,expire){
+                    const authorization = tokenType+'__'+accessToken;
+                    Cookies.set('authorization', authorization, {
+                        expires: expire
+                    });
+                    localStorage.setItem('user_logout_state',false);
+                },
+                GetQueryString : function(name) {
+                    var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+                    var r = window.location.search.substr(1).match(reg);
+                    if (r != null) return unescape(r[2]); return null;
+                }
+            }
+            
+            var _code = wcHelp.GetQueryString('code') || '',
+                _state = wcHelp.GetQueryString('state') || '',
+                _type = wcHelp.GetQueryString('type') || '',
+                _qrswitch = 0,//wcHelp.GetQueryString('qrswitch') || '',
+                _companyId = _state,
+                moduleParam = '/home';
+
+            if( _state.indexOf(',') > -1 ){
+                _companyId = _state.split(',')[0];
+                moduleParam = _state.split(',')[1].replace(/@/g,'&');
+            }
+
+            // var _url = '/api/v1/security-center/free-login/auth?code='+ _code +'&companyId=' + _companyId + '&loginType=4';
+            var _url = '/api/v1/security-center/free-login/auth?code='+ _code +'&companyId='+ _companyId+'&type=1&loginType=1';
+            wcHelp.web_url = wcHelp.web_url.replace('?controlsSwitch=','?controlsSwitch=' + _qrswitch + '&company_id=' + _companyId );
+                
+            var ajax = new XMLHttpRequest();
+                
+                ajax.open('get',_url,true);
+                    
+                ajax.send();
+                ajax.onreadystatechange = function () {
+
+                    if ( ajax.status == 200 ) {
+
+                        var _res = JSON.parse(ajax.responseText);
+
+                        wcHelp.saveCookie(_res.token_type,_res.access_token,_res.expires_in);
+
+                        localStorage.setItem('cache_login_key',JSON.stringify({
+                            _uname : '',
+                            _upsw : '',
+                            _companyname: '',
+                            PASSWORD_TYPE : '',
+                            displayDynamic: '',
+                            userid: _res.userid,
+                        }));
+                        
+                        setTimeout(function(){
+                            window.location.replace(wcHelp.web_url + "/qrScan?autoPath=" + encodeURIComponent(moduleParam));
+                        },0);
+                        
+                　　} else {
+                        window.location.replace(wcHelp.web_url + '/login?loginPath=' + (moduleParam || ''));
+                    }
+                }
+        })();
+
+      </script>
+    </body>
+</html>
+

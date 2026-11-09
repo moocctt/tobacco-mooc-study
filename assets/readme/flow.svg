@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="100%" role="img" aria-label="逆向分析四步流程：提取安装包、解包、定位模块、复现协议">
+  
+  <title>逆向分析四步流程</title>
+  <desc>提取安装包 → 解包 → 定位模块 → 复现协议</desc>
+<defs>
+    <linearGradient id="fbg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121C2E"/>
+      <stop offset="1" stop-color="#182B47"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="360" fill="#0D1420"/>
+
+  <!-- 四张步骤卡 -->
+  <g font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif">
+    <!-- 卡1 -->
+    <rect x="40" y="40" width="250" height="210" rx="12" fill="url(#fbg)" stroke="#3A5680" stroke-width="1.5"/>
+    <circle cx="72" cy="76" r="14" fill="#4F8EF7"/>
+    <text x="72" y="81" text-anchor="middle" font-size="15" font-weight="700" fill="#0D1420">1</text>
+    <text x="96" y="82" font-size="20" font-weight="700" fill="#EAF2FF">提取安装包</text>
+    <text x="60" y="118" font-size="15" fill="#9FB0CC">应用商店下载</text>
+    <text x="60" y="144" font-size="15" fill="#9FB0CC">或 adb shell pm path</text>
+    <text x="60" y="170" font-size="15" fill="#9FB0CC">adb pull base.apk</text>
+    <text x="60" y="214" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#67E2A8">Cordova 混合应用</text>
+
+    <!-- 卡2 -->
+    <rect x="330" y="40" width="250" height="210" rx="12" fill="url(#fbg)" stroke="#3A5680" stroke-width="1.5"/>
+    <circle cx="362" cy="76" r="14" fill="#67E2A8"/>
+    <text x="362" y="81" text-anchor="middle" font-size="15" font-weight="700" fill="#0D1420">2</text>
+    <text x="386" y="82" font-size="20" font-weight="700" fill="#EAF2FF">解包产物</text>
+    <text x="350" y="118" font-size="15" fill="#9FB0CC">unzip app.apk</text>
+    <text x="350" y="144" font-size="15" fill="#9FB0CC">assets/www/ 前端源码</text>
+    <text x="350" y="170" font-size="15" fill="#9FB0CC">jadx/ Java 层(可选)</text>
+    <text x="350" y="214" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#67E2A8">未加固, 直接可读</text>
+
+    <!-- 卡3 -->
+    <rect x="620" y="40" width="250" height="210" rx="12" fill="url(#fbg)" stroke="#3A5680" stroke-width="1.5"/>
+    <circle cx="652" cy="76" r="14" fill="#F7B84F"/>
+    <text x="652" y="81" text-anchor="middle" font-size="15" font-weight="700" fill="#0D1420">3</text>
+    <text x="676" y="82" font-size="20" font-weight="700" fill="#EAF2FF">定位关键模块</text>
+    <text x="640" y="118" font-size="15" fill="#9FB0CC">压缩单行 JS, 不美化</text>
+    <text x="640" y="144" font-size="15" fill="#9FB0CC">关键字 → 偏移量 → 切片</text>
+    <text x="640" y="170" font-size="15" fill="#9FB0CC">app.js / module-study.js</text>
+    <text x="640" y="214" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#F7C87F">module 165 = AES 拦截器</text>
+
+    <!-- 卡4 -->
+    <rect x="910" y="40" width="250" height="210" rx="12" fill="url(#fbg)" stroke="#3A5680" stroke-width="1.5"/>
+    <circle cx="942" cy="76" r="14" fill="#8FB8FF"/>
+    <text x="942" y="81" text-anchor="middle" font-size="15" font-weight="700" fill="#0D1420">4</text>
+    <text x="966" y="82" font-size="20" font-weight="700" fill="#EAF2FF">实测复现协议</text>
+    <text x="930" y="118" font-size="15" fill="#9FB0CC">requests 逐接口验证</text>
+    <text x="930" y="144" font-size="15" fill="#9FB0CC">DevTools 对照网页流量</text>
+    <text x="930" y="170" font-size="15" fill="#9FB0CC">结论落档 analysis.md</text>
+    <text x="930" y="214" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#8FB8FF">→ main 分支实现</text>
+  </g>
+
+  <!-- 连接箭头 -->
+  <g stroke="#5A7396" stroke-width="2" fill="none">
+    <path d="M 290 145 L 326 145"/><path d="M 320 139 L 328 145 L 320 151"/>
+    <path d="M 580 145 L 616 145"/><path d="M 610 139 L 618 145 L 610 151"/>
+    <path d="M 870 145 L 906 145"/><path d="M 900 139 L 908 145 L 900 151"/>
+  </g>
+
+  <text x="40" y="300" font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif"
+        font-size="18" fill="#7E90AE">产物索引：www-extracted/（前端源码 173MB）· jadx-out/（Java 反编译）· oauth-main.js（OAuth 独立入口）</text>
+  <text x="40" y="330" font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif"
+        font-size="18" fill="#7E90AE">注意：产物为应用原生资源，保留真实常量与路径；结论性文档已按脱敏表改写。</text>
+</svg>

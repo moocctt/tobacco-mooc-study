@@ -9,6 +9,7 @@
 
 ### 文档
 
+- **visual**: 发布页文档装修：专属头图与章节横幅 (#37) ([469e769](https://github.com/moocctt/tobacco-mooc-study/commit/469e7693ff92d566fd2a3a833ff73223962857b1))
 - README 以原理为主，发布页文案聚焦使用、FAQ 与风险 ([389a6aa](https://github.com/moocctt/tobacco-mooc-study/commit/389a6aa02e94ad42e1823e782340e7138469a06a))
 
 ## 0.0.23 — 2026-12-01

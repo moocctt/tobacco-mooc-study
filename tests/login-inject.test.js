@@ -1,6 +1,7 @@
 // 账密换凭证脚本回归：AES 字段加密、请求体形态、注入片段与 token 解析。
 const fs = require("fs");
 const path = require("path");
+const { pathToFileURL } = require("url");
 
 const file = path.join(__dirname, "..", "scripts", "mooc-login.mjs");
 const src = fs.readFileSync(file, "utf8");
@@ -17,7 +18,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   check("captcha 字段为空", src.includes('captcha: ""'));
   check("表单编码而非 JSON", src.includes("x-www-form-urlencoded"));
 
-  const mod = await import(file);
+  const mod = await import(pathToFileURL(file).href);
   const { encryptField, decryptField, buildLoginBody, injectionJs, login } = mod;
 
   check("加密字段可解密还原", decryptField(encryptField("hello-账密")) === "hello-账密");

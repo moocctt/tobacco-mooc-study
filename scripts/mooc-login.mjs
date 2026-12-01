@@ -19,6 +19,7 @@
 import { createCipheriv, createDecipheriv } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 export const AES_KEY = Buffer.from("d8cg8gVakEq9Agup", "utf8");
 export const LOGIN_URL = "https://mooc.ctt.cn/oauth/api/v1/app-login";
@@ -110,7 +111,7 @@ async function main(argv) {
   console.log(JSON.stringify(token, null, 2));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv).catch((e) => {
     console.error(`[FAIL] ${e.message}`);
     process.exit(1);

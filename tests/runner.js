@@ -9,6 +9,17 @@ const scripts = {
 };
 
 let failed = 0;
+// 与油猴脚本无关的公共测试：只跑一次
+const commonTests = ["login-inject.test.js"];
+for (const t of commonTests) {
+  const r = spawnSync(process.execPath, [path.join(__dirname, t)], {
+    encoding: "utf8",
+    cwd: root,
+  });
+  if (r.stdout) process.stdout.write(`[common/${t}] ${r.stdout}`);
+  if (r.stderr) process.stderr.write(r.stderr);
+  if (r.status !== 0) failed++;
+}
 for (const [kind, file] of Object.entries(scripts)) {
   const tests = ["auth.test.js", "authflow.test.js", "engine.test.js", "subline.test.js", "eta.test.js", "hover-stop.test.js", "collapsed-status.test.js", "theme-color.test.js"];
   if (kind === "fast") tests.push("quota.test.js", "study-credit.test.js");

@@ -1,6 +1,12 @@
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-header.svg" width="100%" alt="fast 模式发布页头图：标题、一句话价值与面板要点">
+</p>
+
 # 快速学习助手（快速刷课）
 
-## 能实现什么效果
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-01.svg" width="100%" alt="章节 01：能实现什么效果">
+</p>
 
 把「我的任务」里的必修课在几分钟内学完：一门 4 学时的课约 **5 分钟**走完，全程不用你看视频、不用挂着等。
 
@@ -16,10 +22,8 @@
 不播放课件、不伪造播放进度——**只提交学习时长**，完成判定按累计学时算，跟播放器进度无关。
 
 <p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/hero.svg" width="100%" alt="烟草网络学院学习助手：两个油猴脚本，左侧为快速学习模式面板，右侧为自动学习模式面板">
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-02.svg" width="100%" alt="章节 02：安装">
 </p>
-
-## 安装
 
 1. 装一个用户脚本管理器：[Tampermonkey](https://www.tampermonkey.net/) / Violentmonkey / ScriptCat 都行。
 2. Chrome 138 起，用户脚本是独立开关：打开 `chrome://extensions` → 找到扩展 →「详情」→
@@ -28,7 +32,9 @@
 
 > 不要和「自动学习助手」（无人值守）同时启用。两者共用一把会话锁，会互相拒启动。
 
-## 怎么用
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-03.svg" width="100%" alt="章节 03：怎么用">
+</p>
 
 - 打开 `mooc.ctt.cn` 任意页面，右下角出现悬浮面板。
 - 面板会先看当前地址：停在**课程/专题详情页**就只处理这一门，否则拉「我的任务」列表按课推进。
@@ -44,7 +50,9 @@ token 不用填，账号密码也不用填。脚本只借用**你已经在网页
 仅捕获到令牌时会提示「已捕获令牌（登录态待验证）」。登录态失效时它会直接停下报错，
 在页面里重新登录一次、刷新，再点开始即可。
 
-## 面板与菜单
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-04.svg" width="100%" alt="章节 04：面板与菜单">
+</p>
 
 面板可拖拽、可折叠，位置和折叠状态记忆在本机。配色不是写死的，而是每 2 秒采样宿主页面：强调色优先取导航栏，导航栏无色时取平台主按钮/链接的品牌色（实测采到 `#007556` 深绿），都没有才用脚本自带色；页面底色是浅色中性色时，面板底、顶栏、日志区和边框都会跟着对齐平台；字体直接用平台字体栈。暖纸底与 12px 圆角是脚本自己的兜底身份。
 
@@ -82,7 +90,9 @@ token 不用填，账号密码也不用填。脚本只借用**你已经在网页
 | 显示/隐藏面板 | 面板被点没了、或者想临时收起来 |
 | 设置单档秒数(≥30) | 每轮上报的秒数，默认 `600`，低于 30 直接拒收 |
 
-## 参数与硬上限
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-05.svg" width="100%" alt="章节 05：参数与硬上限">
+</p>
 
 | 项目 | 值 | 说明 |
 | :-- | :-- | :-- |
@@ -96,13 +106,17 @@ token 不用填，账号密码也不用填。脚本只借用**你已经在网页
 所以「600s/轮」指的是回填档位，不是单轮提交时长。别把单档秒数当成一次能提交的上限去调大，
 90s 那道墙在服务端。
 
-## 能刷 / 会跳过
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-06.svg" width="100%" alt="章节 06：能刷 / 会跳过">
+</p>
 
 - **能刷**：`mp4`(6)、`mp3`(5)、`pdf`(1)、`epub`(7)、外链(3)、图片(2)、关联课程(10，递归两层，子课刷完再结算父记录)
 - **跳过**：考试(9)、问卷(12)、评估(13) —— 需要真实作答；`scorm`(4)、任务(8)、课件(15) —— 暂无上报协议
 - 已完成的（`finishStatus ∈ {2,4}`）直接略过，不重复提交
 
-## 常见问题
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-07.svg" width="100%" alt="章节 07：常见问题">
+</p>
 
 <details>
 <summary>面板一直不出现</summary>
@@ -184,7 +198,9 @@ token 不用填，账号密码也不用填。脚本只借用**你已经在网页
 
 </details>
 
-## 风险提示
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-fast-sec-08.svg" width="100%" alt="章节 08：风险提示">
+</p>
 
 - 自动化脚本存在账号风控风险，学时也可能被平台撤销，**后果自负**。
 - 快刷与平台真实记录存在时间差，属于灰色地带；被平台认定为异常学习行为的后果由你自己承担。

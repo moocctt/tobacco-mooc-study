@@ -1,4 +1,4 @@
-// ETA 断言按脚本分流：无人值守保留可感知 ETA，快刷不显示剩余时间。
+// ETA 断言按脚本分流：两个脚本都保留可感知 ETA（快刷按实测上报速率外推，带 1100ms 下限）。
 const fs = require("fs");
 const path = require("path");
 
@@ -11,13 +11,14 @@ const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
 if (isFast) {
-  check("快刷不定义 etaSense", !/function etaSense\(/.test(src));
-  check("快刷不定义 fmtEta", !/function fmtEta\(/.test(src));
-  check("快刷状态与进度不再携带 etaMs", !/etaMs/.test(src));
-  check("快刷副行不插入 ETA", !/fmtEta\(p\.etaMs\)/.test(src));
+  check("快刷定义 etaSense", /function etaSense\(/.test(src));
+  check("快刷定义 fmtEta", /function fmtEta\(/.test(src));
+  check("快刷状态与进度携带 etaMs", /etaMs/.test(src));
+  check("快刷副行插入 ETA", /fmtEta\(p\.etaMs\)/.test(src));
   check("快刷副行仍显示轮次", /if \(state2\.round\) bits\.push/.test(src));
   check("快刷副行仍显示已报秒数", /bits\.push\(`\$\{submittedWord\} \$\{/.test(src));
-  check("进度更新不再接收计时起点", !/setSectionProgress\(submitted, total, secT0/.test(src));
+  check("进度更新接收计时起点", /setSectionProgress\(submitted, total, secT0/.test(src));
+  check("首轮快速提交也给出 ETA 下限", /Math\.max\(1100, remaining \/ \(p\.sectionSec \/ elapsed\)\)/.test(src));
   check("不再用 title 兜底完整副行", !/subEl\.title =/.test(src));
 } else {
   const a = src.indexOf("    function etaSense(ms) {");

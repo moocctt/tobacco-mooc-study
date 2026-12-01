@@ -36,6 +36,7 @@ const state = {
   prog: { courseName: "", secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: 0, sectionSec: 0, sectionTotalSec: 0, etaMs: null }
 };
 const studied = {};
+const flushLog = [];
 let logIdSeq = 1;
 const logs = [];
 
@@ -57,6 +58,7 @@ const api = {
     if (p.endsWith("/video-progress")) {
       const sec = Object.values(courses).flatMap((c) => c.secs).find((s) => s.id === currentSec);
       studied[currentSec] = (studied[currentSec] || 0) + opts.data.studyTime;
+      flushLog.push({ sec: currentSec, flush: opts.data.flush });
       return [200, { finishStatus: studied[currentSec] >= sec.total ? 2 : 0 }];
     }
     if (p.endsWith("/course-progress-update") || p.endsWith("/course-section-progress")) return [200, {}];
@@ -110,6 +112,12 @@ const check = (label, got, want) => {
   check("last course secDone", state.prog.secDone, 1);
   check("curFrac reset", state.prog.curFrac, 0);
   check("all sections studied", studied, { s1: 180, s2: 180, s3: 90 });
+  // 终报契约：每个视频最后一轮 flush=true（平台只认它结算 finishStatus），中间轮 flush=false
+  for (const sid of ["s1", "s2", "s3"]) {
+    const fl = flushLog.filter((f) => f.sec === sid).map((f) => f.flush);
+    const want = sid === "s3" ? ["true"] : ["false", "true"];
+    check(`flush 序列 ${sid}`, fl, want);
+  }
   check("log has completion", logs.some((l) => l.includes("全部任务处理完毕")), true);
 
   // overall pct using panel formula

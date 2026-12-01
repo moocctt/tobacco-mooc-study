@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 无人值守学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.22
+// @version      0.0.23
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -43,7 +43,7 @@
       if (!next || next === token) return;
       token = next;
       tokenOrigin = origin;
-      log("已读取登录状态");
+      log("已捕获令牌（登录态待验证）");
       const ws = tokenWaiters;
       tokenWaiters = [];
       ws.forEach((w) => w());
@@ -134,6 +134,8 @@
     SECTION_PROGRESS: "/api/v1/course-study/course-front/course-section-progress",
     INFO: "/api/v1/course-study/course-front/info",
     REGISTER_STUDY: "/api/v1/course-study/course-front/registerStudy",
+    CLASS_COURSES: "/api/v1/training/student/class-course/activity-list",
+    CLASS_ACTIVITIES: "/api/v1/training/student/class-activity/activity-list",
     MAX_STEP: 90
     // 单步上报上限（实测 ≥120s 会被平台静默丢弃）
   };
@@ -245,7 +247,8 @@
     return Number.isFinite(n) && n > 0 ? n : 5000;
   }
   function taskFilter(all) {
-    return (all || []).filter((t) => [1, 2].includes(t.status) && [1, 2].includes(t.businessType) && !DONE.has(t.finishStatus) && !t.expired);
+    // businessType 5 = 班级（如「专卖学习」培训班，含线上直播 + 在线课程），不再静默丢弃
+    return (all || []).filter((t) => [1, 2].includes(t.status) && [1, 2, 5].includes(t.businessType) && !DONE.has(t.finishStatus) && !t.expired);
   }
   function sectionSkipped(type) {
     return SKIP.has(type);
@@ -279,6 +282,26 @@
       p.nestedTotal = 0;
       p.etaMs = null;
     }
+    async function classCourses(classId) {
+      const out = [];
+      for (let page = 1; page <= 10; page++) {
+        const [code, body] = await api2.req("GET", API.CLASS_COURSES, { params: { classId, required: "", page, pageSize: 200 } });
+        if (code !== 200 || !body) throw new Error(`班级课程列表请求失败 (HTTP ${code})`);
+        const items = body.items || [];
+        for (const it of items) if (it.courseId) out.push(it.courseId);
+        if (!items.length || (body.recordCount && out.length >= Number(body.recordCount))) break;
+      }
+      return [...new Set(out)];
+    }
+    async function classActivities(classId) {
+      try {
+        const [code, body] = await api2.req("GET", API.CLASS_ACTIVITIES, { params: { classId, flag: 1, page: 1, pageSize: 200 } });
+        if (code !== 200 || !body) return 0;
+        return Number(body.recordCount) || (body.items || []).length;
+      } catch {
+        return 0;
+      }
+    }
     async function undoneTasks() {
       const all = [];
       const seen = /* @__PURE__ */ new Set();
@@ -295,7 +318,21 @@
         if (page > 1 && all.length === before) break;
         if (body.total && all.length >= Number(body.total)) break;
       }
-      return taskFilter(all);
+      const kept = taskFilter(all);
+      // 被过滤掉的任务给出原因，否则像「专卖学习」这类 businessType 不在 [1,2] 的任务会被静默丢弃，无从诊断
+      const dropped = all.filter((t) => !kept.includes(t));
+      if (dropped.length) {
+        const reasons = dropped.slice(0, 10).map((t) => {
+          const why = [];
+          if (![1, 2].includes(t.status)) why.push(`status=${t.status}`);
+          if (![1, 2].includes(t.businessType)) why.push(`businessType=${t.businessType}`);
+          if (DONE.has(t.finishStatus)) why.push(`finish=${t.finishStatus}`);
+          if (t.expired) why.push("过期");
+          return `${String(t.name || "").slice(0, 16)}(${why.join("/") || "未知"})`;
+        });
+        log(`不在处理范围的任务 ${dropped.length} 个: ${reasons.join("; ")}${dropped.length > 10 ? " …" : ""}`);
+      }
+      return kept;
     }
     async function sections(courseId, versionId, register) {
       const [code, body] = await api2.req("GET", API.CHAPTERS, { params: { courseId, versionId, isRegister: register } });
@@ -421,7 +458,9 @@
         }
         const step = Math.min(step0, rem, API.MAX_STEP);
         const isMedia = MEDIA.has(sec.type);
-        const [code, body] = isMedia ? await api2.req("POST", API.VIDEO, { data: { encrypt: "false", logId, studyTime: Math.trunc(step), lessonLocation: Math.trunc(Math.min(total, total - rem + step)), resourceTotalTime: Math.trunc(total), flush: "false" } }) : await api2.req("POST", API.DOC, { data: { encrypt: "false", logId, lessonLocation: 999 } });
+        // 平台只在 flush=true 的终报后把小节 finishStatus 翻成已完成（与快刷同一机制）
+        const isFinal = rem - step <= 0;
+        const [code, body] = isMedia ? await api2.req("POST", API.VIDEO, { data: { encrypt: "false", logId, studyTime: Math.trunc(step), lessonLocation: Math.trunc(Math.min(total, total - rem + step)), resourceTotalTime: Math.trunc(total), flush: isFinal ? "true" : "false" } }) : await api2.req("POST", API.DOC, { data: { encrypt: "false", logId, lessonLocation: 999 } });
         const rep = normalizeReport(code, body);
         if (rep.status === "conflict") {
           conflicts += 1;
@@ -545,11 +584,23 @@
           }
         } else {
           const tasks = await undoneTasks();
-          state2.prog.coursesTotal = tasks.length;
-          ui();
-          log(`\u5F53\u524D\u4E0D\u662F\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 \u6267\u884C\u4E2A\u4EBA\u5B66\u4E60\u4EFB\u52A1: \u672A\u5B8C\u6210 ${tasks.length} \u95E8`);
-          if (!tasks.length) log("\u6CA1\u6709\u672A\u5B8C\u6210\u7684\u5B66\u4E60\u4EFB\u52A1");
+          // 班级任务（businessType 5，如专卖学习培训班）展开为在线课程列表；直播/活动不处理
+          const targets = [];
           for (const t of tasks) {
+            if (t.businessType !== 5) {
+              targets.push(t);
+              continue;
+            }
+            const liveN = await classActivities(t.businessId);
+            const cids = await classCourses(t.businessId);
+            log(`班级「${String(t.name || "").slice(0, 20)}」展开为在线课程 ${cids.length} 门${liveN ? `, 直播/活动 ${liveN} 场需按时参加, 不代处理` : ""}`);
+            for (const cid of cids) targets.push({ businessId: cid, name: t.name });
+          }
+          state2.prog.coursesTotal = targets.length;
+          ui();
+          log(`\u5F53\u524D\u4E0D\u662F\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 \u6267\u884C\u4E2A\u4EBA\u5B66\u4E60\u4EFB\u52A1: \u672A\u5B8C\u6210 ${targets.length} \u95E8`);
+          if (!targets.length) log("\u6CA1\u6709\u672A\u5B8C\u6210\u7684\u5B66\u4E60\u4EFB\u52A1");
+          for (const t of targets) {
             if (state2.stopFlag) {
               log("\u5DF2\u505C\u6B62");
               break;
@@ -582,7 +633,7 @@
             await sleep(config2.taskGapMs());
           }
         }
-        if (quotaHit) log("\u26A0 \u5B66\u65F6\u914D\u989D\u5DF2\u6EE1, \u5DF2\u505C\u6B62 (\u6B21\u65E5\u518D\u8BD5)");
+        if (quotaHit) log("⚠ 当日 24 小时学时配额已用完, 已停止 (次日再试)");
         else if (!state2.stopFlag) {
           if (mode === "course") log(failCount ? `\u26A0 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u5904)` : "\u2705 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5");
           else log(failCount ? `\u26A0 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u95E8)` : "\u2705 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5");
@@ -668,7 +719,7 @@
     const P = `#${prefix}-box`;
     return `
 ${P},${P} *{box-sizing:border-box}
-${P}{--p-bg:#fbf8f3;--p-fg:#2a2521;--p-dim:#6e645a;--p-line:#e5ddd3;--p-header:#f2ece3;--p-log:#f6f1e9;--p-accent:#1a7f37;--p-on-accent:#fff;background:var(--p-bg);border:1px solid var(--p-line);border-radius:12px;overflow:hidden;font:13px/1.55 ${FONT_UI};color:var(--p-fg);caret-color:var(--p-accent);-webkit-font-smoothing:antialiased}
+${P}{--p-bg:#fbf8f3;--p-fg:#2a2521;--p-dim:#6e645a;--p-line:#e5ddd3;--p-header:#f2ece3;--p-log:#f6f1e9;--p-accent:#1a7f37;--p-on-accent:#fff;--p-font:${FONT_UI};background:var(--p-bg);border:1px solid var(--p-line);border-radius:12px;overflow:hidden;font:13px/1.55 var(--p-font);color:var(--p-fg);caret-color:var(--p-accent);-webkit-font-smoothing:antialiased}
 ${P} ::selection{background:rgba(66,102,102,.18)}
 ${P} .${prefix}-head{padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none;background:var(--p-header);color:var(--p-fg);border-bottom:1px solid var(--p-line)}
 ${P} .${prefix}-head:focus-visible{outline:2px solid var(--p-accent);outline-offset:-2px}
@@ -746,7 +797,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       const t = (/* @__PURE__ */ new Date()).toLocaleTimeString("zh-CN", { hour12: false });
       if (logEl) appendLine(t, msg);
       else {
-        // boot 先于 mount 时（如 tokenFromStorage 的「令牌已捕获」），暂存起来等面板挂上再补显
+        // boot 先于 mount 时（如 tokenFromStorage 的「已捕获令牌」），暂存起来等面板挂上再补显
         pendingLogs.push([t, msg]);
         if (pendingLogs.length > 60) pendingLogs.shift();
       }
@@ -1024,6 +1075,67 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       }
       return { bg: fallback, light: true };
     }
+    function platformAccent() {
+      // 平台主色：全量扫描可见元素，出现最多的不透明非中性色（主按钮底色或链接/标题的文字色）
+      try {
+        const counts = new Map();
+        const els = document.querySelectorAll("body *");
+        const cap = Math.min(els.length, 2000);
+        for (let i = 0; i < cap; i++) {
+          const el = els[i];
+          if (!(el instanceof HTMLElement) || !el.offsetWidth) continue;
+          const cs = getComputedStyle(el);
+          for (const v of [cs.backgroundColor, cs.color]) {
+            const m = v.match(/^rgb\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)\)$/);
+            if (!m) continue;
+            const [r, g, b] = [+m[1], +m[2], +m[3]];
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            if (mx - mn < 24 || mx < 70 || mx > 248) continue;
+            const c = `rgb(${r},${g},${b})`;
+            counts.set(c, (counts.get(c) || 0) + 1);
+          }
+        }
+        let best = "", n = 2;
+        for (const [bg, c] of counts) if (c > n) { best = bg; n = c; }
+        if (!best) return null;
+        const [r, g, b] = best.match(/\d+/g).map(Number);
+        return { bg: best, light: 0.299 * r + 0.587 * g + 0.114 * b < 160 };
+      } catch {
+        return null;
+      }
+    }
+    function platformSurface() {
+      // 页面底色/前景/字体：浅色中性底才启用，否则保留脚本自带的暖纸底
+      try {
+        const bodyCs = getComputedStyle(document.body);
+        const htmlCs = getComputedStyle(document.documentElement);
+        const rgb = (s) => {
+          const m = String(s).match(/^rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s\/]+([\d.]+))?\)$/);
+          if (!m) return null;
+          if (m[4] !== void 0 && parseFloat(m[4]) < 1) return null;
+          return [+m[1], +m[2], +m[3]];
+        };
+        const neutralLight = ([r, g, b]) => Math.min(r, g, b) > 232 && Math.max(r, g, b) - Math.min(r, g, b) < 14;
+        const bg = [rgb(htmlCs.backgroundColor), rgb(bodyCs.backgroundColor)].find((v) => v && neutralLight(v));
+        const fgRaw = rgb(bodyCs.color);
+        const fg = fgRaw && 0.299 * fgRaw[0] + 0.587 * fgRaw[1] + 0.114 * fgRaw[2] < 130 ? bodyCs.color : "";
+        const font = (bodyCs.fontFamily || "").trim();
+        return { bg: bg ? `rgb(${bg.join(",")})` : "", fg, font };
+      } catch {
+        return { bg: "", fg: "", font: "" };
+      }
+    }
+    function shade(rgbStr, delta) {
+      const m = String(rgbStr).match(/\d+/g);
+      if (!m) return rgbStr;
+      const [r, g, b] = m.slice(0, 3).map((v) => Math.max(0, Math.min(255, +v + delta)));
+      return `rgb(${r},${g},${b})`;
+    }
+    function mixRgb(a, b, t) {
+      const A = String(a).match(/\d+/g).slice(0, 3).map(Number);
+      const B = String(b).match(/\d+/g).slice(0, 3).map(Number);
+      return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`;
+    }
     function watchTheme() {
       let last = "";
       const tick = () => {
@@ -1041,12 +1153,28 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           box.style.top = "auto";
           box.style.bottom = "max(16px, env(safe-area-inset-bottom))";
         }
-        const theme = headerColor(fallbackColor);
-        const key = `${theme.bg}|${theme.light ? "L" : "D"}`;
+        let theme = headerColor(fallbackColor);
+        if (theme.bg === fallbackColor) {
+          const plat = platformAccent();
+          if (plat) theme = plat;
+        }
+        const page = platformSurface();
+        const key = `${theme.bg}|${theme.light ? "L" : "D"}|${page.bg}|${page.fg}|${page.font}`;
         if (key === last) return;
         last = key;
         box.style.setProperty("--p-accent", theme.bg);
         box.style.setProperty("--p-on-accent", theme.light ? "#fff" : "#1f2328");
+        if (page.bg) {
+          box.style.setProperty("--p-bg", page.bg);
+          box.style.setProperty("--p-header", shade(page.bg, -6));
+          box.style.setProperty("--p-log", shade(page.bg, -10));
+          box.style.setProperty("--p-line", shade(page.bg, -20));
+          if (page.fg) {
+            box.style.setProperty("--p-fg", page.fg);
+            box.style.setProperty("--p-dim", mixRgb(page.fg, page.bg, 0.5));
+          }
+        }
+        if (page.font) box.style.setProperty("--p-font", page.font);
       };
       tick();
       setInterval(tick, 2e3);
@@ -1295,7 +1423,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     }
     return [false, "\u5E73\u53F0\u672A\u8BB0\u5F55\u5B8C\u6210, \u5DF2\u653E\u5F03"];
   }
-  async function settleWith(parentId, childId, sectionId) {
+  async function settleWith(parentId, _childId, sectionId) {
     panel.log("\u21BB \u6253\u5F00\u7236\u8BFE\u7A0B\u9875, \u7B49\u5E73\u53F0\u81EA\u884C\u7ED3\u7B97");
     if (!onStudyPage(parentId)) location.hash = `#/study/course/detail/1&${parentId}`;
     for (let i = 0; i < 6; i++) {
@@ -1374,9 +1502,11 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     } });
     try {
       await verifier.req("GET", API.TASKS);
+      // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录
+      panel.log("登录态可用（已能获取学习任务）");
     } catch (e) {
       if (e && e.auth) {
-        hunter.clearToken("占位登录态不可用，请在页面重新登录后再试");
+        hunter.clearToken("登录态不可用（获取学习任务失败），请在页面重新登录");
         panel.ui();
       }
     }

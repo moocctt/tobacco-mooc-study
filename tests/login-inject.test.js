@@ -23,9 +23,9 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   check("加密字段可解密还原", decryptField(encryptField("hello-账密")) === "hello-账密");
   check("布尔值按 true/false 加密", decryptField(buildLoginBody({ username: "u", password: "p" }).displayDynamic) === "true");
   check("数字按字符串加密", decryptField(buildLoginBody({ username: "u", password: "p" }).client_id) === "999");
-  const body = buildLoginBody({ username: "13800000000", password: "secret" });
+  const body = buildLoginBody({ username: "test-user-001", password: "secret" });
   check("请求体含全部九个字段", Object.keys(body).length === 9 && body.captcha === "", JSON.stringify(Object.keys(body)));
-  check("账密字段不等于明文", body.username !== "13800000000" && body.pword !== "secret");
+  check("账密字段不等于明文", body.username !== "test-user-001" && body.pword !== "secret");
 
   let captured = null;
   const fakeToken = { access_token: "abc123", token_type: "Bearer", expires_in: 2592000 };

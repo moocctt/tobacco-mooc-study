@@ -46,50 +46,11 @@ def header_svg(m):
 </svg>
 '''
 
-def section_svg(m, num, title, sub):
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="96" viewBox="0 0 1200 96" role="img" aria-labelledby="st sd">
-  <title id="st">{title}</title>
-  <desc id="sd">{sub}</desc>
-  <rect width="1200" height="96" rx="16" fill="{BG}"/>
-  <g font-family="{FONT}">
-    <text x="52" y="42" font-size="15" fill="{DIM}" font-family="{MONO}">{num}</text>
-    <rect x="52" y="52" width="46" height="4" rx="2" fill="{m["accent"]}"/>
-    <text x="116" y="56" font-size="28" font-weight="700" fill="{FG}">{title}</text>
-    <text x="1148" y="56" font-size="18" fill="{DIM}" text-anchor="end">{sub}</text>
-  </g>
-</svg>
-'''
-
-SECTIONS = {
-    "fast": [
-        ("01", "能实现什么效果", "先看结论：值不值得装"),
-        ("02", "安装", "三步：扩展 → 权限 → 脚本"),
-        ("03", "怎么用", "一个按钮，随时停止"),
-        ("04", "面板与菜单", "悬浮面板与油猴菜单"),
-        ("05", "参数与硬上限", "600s 档位与 90s 上限"),
-        ("06", "能刷 / 会跳过", "类型边界一览"),
-        ("07", "常见问题", "遇到先查这里"),
-        ("08", "风险提示", "代价与边界，装前必读"),
-    ],
-    "unattended": [
-        ("01", "能实现什么效果", "真实播放，学时 1:1 增长"),
-        ("02", "安装", "三步：扩展 → 权限 → 脚本"),
-        ("03", "怎么用", "挂后台，自动续跑"),
-        ("04", "面板与菜单", "悬浮面板与油猴菜单"),
-        ("05", "节奏与保活", "播放轮询与 wakeLock"),
-        ("06", "能刷 / 会跳过", "类型边界一览"),
-        ("07", "常见问题", "遇到先查这里"),
-        ("08", "风险提示", "代价与边界，装前必读"),
-    ],
-}
 
 try:
     for key, m in MODES.items():
         with open(os.path.join(OUT, f"docs-{key}-header.svg"), "w", encoding="utf8") as f:
             f.write(header_svg(m))
-        for num, title, sub in SECTIONS[key]:
-            with open(os.path.join(OUT, f"docs-{key}-sec-{num}.svg"), "w", encoding="utf8") as f:
-                f.write(section_svg(m, num, title, sub))
     print("generated:", sorted(f for f in os.listdir(OUT) if f.startswith("docs-")))
 except OSError as e:
     raise SystemExit(f"write failed: {e}") from e

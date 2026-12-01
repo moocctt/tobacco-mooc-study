@@ -4,9 +4,7 @@
 
 # 自动学习助手（无人值守）
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-01.svg" width="100%" alt="章节 01：能实现什么效果">
-</p>
+## 能实现什么效果
 
 把「我的任务」里的必修课**真实地**一集一集看完：真实打开课件、真实播放，学时由平台的播放器自己记，学时与真实时间 1:1 增长。
 
@@ -18,9 +16,7 @@
 
 它不追求快：一门 4 学时的课就要 4 小时。想要几分钟刷完，用「快速学习助手」——但两者互斥，一次只开一个。
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-02.svg" width="100%" alt="章节 02：安装">
-</p>
+## 安装
 
 1. 装一个用户脚本管理器：[Tampermonkey](https://www.tampermonkey.net/) / Violentmonkey / ScriptCat 都行。
 2. Chrome 138 起，用户脚本是独立开关：打开 `chrome://extensions` → 找到扩展 →「详情」→
@@ -29,9 +25,7 @@
 
 > 不要和「快速学习助手」同时启用。两者共用一把会话锁，会互相拒启动。
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-03.svg" width="100%" alt="章节 03：怎么用">
-</p>
+## 怎么用
 
 - 打开 `mooc.ctt.cn` 任意页面，右下角出现悬浮面板。
 - 面板会先看当前地址：停在**课程/专题详情页**就只处理这一门，否则按「我的任务」列表逐课推进。
@@ -44,9 +38,7 @@
 日志里出现「登录态可用（已能获取学习任务）」才算可用登录态；仅捕获到令牌时会提示「已捕获令牌（登录态待验证）」。
 登录态失效时它会停下报错，在页面里重新登录一次、刷新，再点开始即可。
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-04.svg" width="100%" alt="章节 04：面板与菜单">
-</p>
+## 面板与菜单
 
 面板可拖拽、可折叠，位置和折叠状态记忆在本机。配色不是写死的，而是每 2 秒采样宿主页面：强调色优先取导航栏，导航栏无色时取平台主按钮/链接的品牌色（实测采到 `#007556` 深绿），都没有才用脚本自带色；页面底色是浅色中性色时，面板底、顶栏、日志区和边框都会跟着对齐平台；字体直接用平台字体栈。暖纸底与 12px 圆角是脚本自己的兜底身份。
 
@@ -91,9 +83,7 @@
 | 显示/隐藏面板            | 面板被收起来了                                       |
 | 自动续跑: 开/关（当前…） | 刷新或翻页后自动继续，默认**关**；打开会重载一次页面 |
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-05.svg" width="100%" alt="章节 05：节奏与保活">
-</p>
+## 节奏与保活
 
 <p>
   <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/pacing.svg" width="100%" alt="节奏对比：快速刷课约 5 分钟拿满一门 4 学时课的学时，无人值守下学时与真实时间 1:1 增长">
@@ -115,9 +105,7 @@
 播到底之后脚本还会再等最多 40s 轮询 `finishStatus`，确认平台已经结算才继续——平台写库比播放器慢，立刻刷新会看到「播了但学时没涨」。
 关联课程（专题里套的课）播完后，脚本会打开父课程页，最多等 30s 让平台自己结算。
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-06.svg" width="100%" alt="章节 06：能刷 / 会跳过">
-</p>
+## 能刷 / 会跳过
 
 - **能刷**：`mp4`(6)、`mp3`(5)、`pdf`(1)、`epub`(7)、外链(3)、图片(2)、关联课程(10，子课播完后打开父页等平台结算)
 - **跳过**：考试(9)、问卷(12)、评估(13) —— 需要真实作答，脚本不碰；`scorm`(4)、任务(8)、课件(15) —— 页面里打不开或平台不记账
@@ -125,9 +113,7 @@
 
 跳过不是失败：日志里会写「跳过」，整门课的其他小节照常推进。
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-07.svg" width="100%" alt="章节 07：常见问题">
-</p>
+## 常见问题
 
 <details>
 <summary>面板一直不出现</summary>
@@ -195,9 +181,7 @@
 
 </details>
 
-<p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/readme/docs-unattended-sec-08.svg" width="100%" alt="章节 08：风险提示">
-</p>
+## 风险提示
 
 - 与「快速学习助手」**互斥**，同一时间只开一个。
 - 平台开了 `enableUnique=1` 检测多端同时学习——同一账号不要在多台设备、多个浏览器上同时跑。

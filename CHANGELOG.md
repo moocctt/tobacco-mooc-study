@@ -13,6 +13,10 @@
 - **visual**: 发布页文档装修：专属头图与章节横幅 (#37) ([469e769](https://github.com/moocctt/tobacco-mooc-study/commit/469e7693ff92d566fd2a3a833ff73223962857b1))
 - README 以原理为主，发布页文案聚焦使用、FAQ 与风险 ([389a6aa](https://github.com/moocctt/tobacco-mooc-study/commit/389a6aa02e94ad42e1823e782340e7138469a06a))
 
+### 杂务
+
+- .impeccable/ 本地设计稿不入库 (#39) ([2b2f52d](https://github.com/moocctt/tobacco-mooc-study/commit/2b2f52d63d96dc579e352c5fc6ccdb1167541372))
+
 ## 0.0.23 — 2026-12-01
 
 ### 新功能

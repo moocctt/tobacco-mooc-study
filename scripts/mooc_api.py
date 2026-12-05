@@ -533,8 +533,14 @@ class MoocAuth:
             last = {"ok": False, "reason": "rejected", "http_status": resp.status_code,
                     "body": body, "tries": i}
             # 90144 = 该微信未绑定平台账号，重试多少次都一样，直接给可执行的提示
-            if str((body or {}).get("errorCode")) == "90144":
+            ec = str((body or {}).get("errorCode"))
+            if ec == "90144":
                 last["hint"] = "该微信号尚未绑定平台账号：先在网页端「微信绑定」后再扫码"
+                break
+            # 900001 = 登录过于频繁（限流）、90907 = 连续失败后的频率限制:
+            # 重试只会加剧限流，直接退出把节奏交还给调用方
+            if ec in ("900001", "90907"):
+                last["hint"] = "触发平台限流，请稍后再试"
                 break
             time.sleep(0.4 * i)
         return last

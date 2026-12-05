@@ -157,7 +157,7 @@ def _safe_out(raw: str) -> Path:
         if p == target:
             raise SystemExit(f"拒绝写入 {p}：这是 skill 自己的数据文件，"
                              "换个文件名（比如 %TEMP%\\import.json）。")
-    if p.name in {"session.dat", "credentials.dat", "credentials.json",
+    if p.is_relative_to(DATA_DIR) and p.name in {"session.dat", "credentials.dat", "credentials.json",
                   "tasks.json", "profile.json", "today_used.json"}:
         raise SystemExit(f"拒绝写入 {p}：这是 skill 自己的数据文件名，"
                          "换个文件名（比如 %TEMP%\\import.json）。")
@@ -244,7 +244,7 @@ def login_password(username: str | None = None, password: str | None = None,
         member = {"name": j.get("fullName"),
                   "org": (j.get("organization") or {}).get("fullName"),
                   "member_id": j.get("id")}
-    except SystemExit as exc:      # _get 用 SystemExit 报 401，必须单独接住
+    except AuthExpired as exc:     # _get 401 走 AuthExpired（退出码 2 通道）
         probe_error = str(exc)
     except Exception as exc:
         probe_error = str(exc)[:200]
@@ -787,7 +787,10 @@ def normalize(raw: dict, class_detail: dict | None = None) -> dict:
 def fetch_tasks(s: requests.Session, page_size: int = 200) -> list[dict]:
     j = _get(s, "/human/task", {"page": 1, "pageSize": page_size})
     items = j.get("items") or []
-    total = j.get("recordCount", len(items))
+    try:
+        total = int(j.get("recordCount", len(items)))
+    except (TypeError, ValueError):
+        total = len(items)   # null/字符串: 防御（审计 低6）
     if total > len(items):   # 极端情况才分页兜底
         page = 2
         while len(items) < total:
@@ -828,21 +831,34 @@ def build_payload(token: str, scope: str, s: requests.Session | None = None) -> 
     s = s or api_session(token)
     all_rows = fetch_tasks(s)
     chosen = filter_scope(all_rows, scope)
+    today = cn_today().isoformat()
     rows = []
+    dropped_class = 0
     for r in chosen:
         detail = None
         if int(r.get("businessType") or 0) == 5 and r.get("businessId"):
             # 班级的学时/截止只在详情接口，缺了就排不出正确日程
             try:
                 detail = fetch_class_detail(s, str(r["businessId"]))
+            except AuthExpired:
+                raise
             except Exception:
                 detail = None
-        rows.append(normalize(r, detail))
+        row = normalize(r, detail)
+        # 中4: 班级的 endTime/duration 在列表接口恒为 null, scope=active 的时间过滤
+        # 只有详情回填后才判得了 —— 二次过滤把已结束的班级排掉（审计发现）
+        if scope == "active" and int(r.get("businessType") or 0) == 5 and detail:
+            d_end = detail.get("end") or ""
+            if d_end and d_end < today:
+                dropped_class += 1
+                continue
+        rows.append(row)
     return {
         "tasks": rows,
         "meta": {
             "fetched_at": datetime.now().isoformat(timespec="seconds"),
             "scope": scope,
+            "dropped_class_ended": dropped_class,
             "platform_total": len(all_rows),
             "selected": len(chosen),
             "summary": fetch_summary(s),

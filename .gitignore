@@ -17,3 +17,7 @@ out/
 qr-*.png
 qr-*.html
 login-card*.html
+
+# 本地虚拟环境与依赖（打磨期间产生, 不入库）
+.venv-skill/
+node_modules/

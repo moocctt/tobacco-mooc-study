@@ -119,8 +119,9 @@ def list_tasks(s) -> list[dict]:
             raise RuntimeError(f"human/task 读取失败 HTTP {code}: {str(body)[:120]}")
         its = body.get("items") or []
         items += its
-        if not its or len(items) >= (body or {}).get("recordCount", 0):
-            break
+        rc = (body or {}).get("recordCount")
+        if not its or (rc is not None and len(items) >= int(rc)) or (rc is None and len(its) < 500):
+            break   # recordCount 缺失: 满页继续翻（审计 低9）
         page += 1
     seen, uniq = set(), []
     for t in items:
@@ -158,9 +159,9 @@ def search_courses(s, keyword: str, page_size: int = 20) -> list[dict]:
                 out.append({"id": cid, "name": it.get("name") or "", "kind": kind_name,
                             "courseHour": it.get("courseHour") or 0,
                             "visits": it.get("visits") or 0})
-            total = (body or {}).get("recordCount") or 0
-            if not items or page * page_size >= total:
-                break
+            rc = (body or {}).get("recordCount")
+            if not items or (rc is not None and page * page_size >= int(rc)) or (rc is None and len(its) % page_size):
+                break   # recordCount 缺失: 满页继续翻（审计 低9）
             page += 1
     return out
 
@@ -228,8 +229,9 @@ def my_courses(s, business_type: int) -> list[dict]:
                         "name": (it.get("courseInfo") or {}).get("name") or "",
                         "finish": it.get("finishStatus", 0),
                         "kind": "课程" if business_type == 0 else "专题"})
-        if not items or raw >= (body.get("recordCount") or 0):
-            break
+        rc = body.get("recordCount")
+        if not items or (rc is not None and raw >= int(rc)) or (rc is None and raw < page_size):
+            break   # recordCount 缺失: 满页继续翻（审计 低9）
         page += 1
     return out
 
@@ -631,6 +633,9 @@ def run_course(s, course_id: str, *, chunk: int = 600, dry_run: bool = False,
                                       depth=depth, library=library, stats=st,
                                       budget=None if budget is None else budget - used_sec)
         except QuotaExhausted as exc:
+            # 熔断时这门课已提交的秒数也要落 report —— 调用方靠它补记本地账本（审计 中2）
+            if report is not None:
+                report.update({"submitted_sec": used_sec, "quota": True})
             say(f"[配额] ⛔ {exc}")
             raise
         except AuthExpired:                            # token 失效：整门课停，别逐个撞 401
@@ -769,14 +774,20 @@ def platform_today_hours(s) -> float | None:
     now = int(_t.time() * 1000)
     total, seen = 0.0, set()
     for bt in (0, 2):
-        code, body = _req(s, "GET", API_COURSELOG, params={
-            "businessType": bt, "startTime": midnight, "endTime": now,
-            "page": 1, "pageSize": 200})
-        for r in (body or {}).get("items") or []:
-            if r.get("id") in seen:
-                continue                      # businessType 0/2 重叠
-            seen.add(r.get("id"))
-            total += float(r.get("studyTotalTime") or 0)
+        page = 1
+        while True:
+            code, body = _req(s, "GET", API_COURSELOG, params={
+                "businessType": bt, "startTime": midnight, "endTime": now,
+                "page": page, "pageSize": 200})
+            page_items = (body or {}).get("items") or []
+            for r in page_items:
+                if r.get("id") in seen:
+                    continue                      # businessType 0/2 重叠
+                seen.add(r.get("id"))
+                total += float(r.get("studyTotalTime") or 0)
+            if len(page_items) < 200:             # 不满页=最后一页（recordCount 缺失也能终止）
+                break
+            page += 1
     return round(total / 3600, 2) if total > 0 else None
 
 
@@ -883,6 +894,8 @@ def _today_capacity() -> tuple[float, dict]:
     try:
         from tobacco import load_profile
         prof = load_profile()
+    except SystemExit:                      # load_profile 对损坏配置 raise SystemExit（审计 中4）
+        prof = {"label": "默认", "weekday_hours": 1.0, "weekend_hours": 3.0}
     except Exception:                       # 没配档位就与 tobacco.py 的 office 档保持一致
         try:
             from tobacco import DEFAULT_PROFILE as _DP, WORK_PROFILES as _WP
@@ -999,6 +1012,7 @@ def _main(argv=None) -> int:
         say("[会话] 先登录：mooc_api.py qr wechat（扫码）或 mooc_tasks.py login-pwd（账密）")
         _result("auth", failed=1, error="no_session")
         return 2
+    a.chunk = max(30, int(a.chunk or 0))   # 审计 低10: chunk<=0 会每轮提交 0 秒空转 600 轮
     s = api_session(token)
     # 端归属：账密 app-login 属于 APP 端会话，扫码属于网页端会话；平台按端单会话
     src = meta.get("token_source") or meta.get("source") or "unknown"
@@ -1137,6 +1151,9 @@ def _main(argv=None) -> int:
                                          title=name, report=rep,
                                          budget=max(1.0, budget - local_sec))
             except QuotaExhausted:
+                # 熔断时这门课已提交的秒数补进本地账本（rep.submitted_sec 由 run_course 回填）
+                local_sec += float(rep.get("submitted_sec") or 0)
+                record_today_local(local_sec)
                 stat["failed"] += 1
                 stat["quota"] = True           # 熔断要上报成退出码 3，不能降级成普通失败
                 say("[学时] ⛔ 当日配额已满，停止")
@@ -1160,7 +1177,10 @@ def _main(argv=None) -> int:
                 say("[dry-run] 只体检首个目标：体检不累计已提交秒数，继续枚举会把全部候选课都打开一遍")
                 break
             record_today_local(local_sec)
-            now = net_hours(s)[0]
+            try:
+                now = net_hours(s)[0]
+            except Exception:
+                now = None   # 瞬时 HTTP/JSON 失败: 按「平台未提供」处理, 不让进程带栈崩掉
             if now is not None and h0 is not None:
                 gained = round(now - h0, 2)
             if last_mark is not None and now is not None:

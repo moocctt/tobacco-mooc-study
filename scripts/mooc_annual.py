@@ -105,11 +105,14 @@ def collect(year: int, s=None, refresh: bool = False) -> dict:
     except T.AuthExpired:                     # token 过期：整份报告作废，别输出一份看起来完整的空报告
         raise
     except Exception:
+        list_failed = True                    # 列表级失败也要标记（审计 中6）, 数据缺失不给确定性建议
         trainings = []
+    else:
+        list_failed = False
     tsum = TR.summarize(trainings, year) if trainings else {
         "year": year, "total_count": 0, "year_count": 0, "year_done_count": 0,
         "achieved_hours": 0.0, "ongoing_hours": 0.0, "ongoing": [],
-        "year_items": [], "by_year": []}
+        "year_items": [], "by_year": [], "list_failed": True}
 
     classes = []
     for t in tsum["year_items"]:

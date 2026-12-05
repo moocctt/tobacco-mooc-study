@@ -54,7 +54,7 @@ def _token_view(token_obj, full: bool):
     return _mask(token_obj)
 
 
-TRANSIENT_ERRORS = ("90101", "900001")
+TRANSIENT_ERRORS = ("90101",)
 
 
 def _is_transient(detail) -> bool:
@@ -127,6 +127,7 @@ def run(key: str | None, ttl: int, cycles: int, outdir: str,
         with ThreadPoolExecutor(max_workers=2) as pool:
             f_wx = pool.submit(mw.create_wechat_qr, wx_path)
             f_ap = pool.submit(ma.fetch_app_qr, ap_path)
+            png_wx = png_app = b""
             errs: dict[str, str] = {}
             try:
                 _url, png_wx = f_wx.result()
@@ -136,17 +137,21 @@ def run(key: str | None, ttl: int, cycles: int, outdir: str,
                 png_app = f_ap.result()
             except Exception as exc:
                 errs["app"] = f"{type(exc).__name__}: {exc}"[:160]
-        if errs:
+        if len(errs) == 2:                  # 两张都没取到，这轮无码可展示
             issue_err = errs
             log("QR_ISSUE_FAIL", cycle=cycle, **errs)
             print(f"QR_ISSUE_FAIL#{cycle}|" + json.dumps(errs, ensure_ascii=False),
                   flush=True)
-            if len(errs) == 2:                  # 两张都没取到，这轮无码可展示
-                print(f"RESULT|ok=False|error=True|cycles={cycle}", flush=True)
-                return {"ok": False, "error": True}
-            time.sleep(1.0)
-            continue
-        issue_err = None
+            print(f"RESULT|ok=False|error=True|cycles={cycle}", flush=True)
+            return {"ok": False, "error": True}
+        if errs:
+            # 单通道失败: 展示成功一侧并照常轮询, 不丢弃已取到且已登记的码
+            issue_err = errs
+            log("QR_ISSUE_FAIL", cycle=cycle, **errs)
+            print(f"QR_ISSUE_FAIL#{cycle}|" + json.dumps(errs, ensure_ascii=False),
+                  flush=True)
+        else:
+            issue_err = None
         issued_ms = round((time.time() - t_issue) * 1000)
         b64w = base64.b64encode(png_wx).decode()
         b64a = base64.b64encode(png_app).decode()
@@ -159,12 +164,55 @@ def run(key: str | None, ttl: int, cycles: int, outdir: str,
         print(f"WIDGET#{cycle}|{dual_widget(b64w, b64a, uid_w, uid_a, ttl, cycle)}",
               flush=True)
 
-        # 单实例轮询两条通道：扫到即换票、换票结果校验、失败自动重试 3 次。
-        # 旧实现在 status_code==200 就当成功，换票被拒（平台回 422/errorCode）
-        # 会打印 LOGIN_OK 但其实没有凭证 —— 这是「扫了没反应」的主要来源。
-        mw.uuid = ma.uuid
+        # 双实例轮询: 微信通道用 mw, APP 通道用 ma —— uuid 与 cookie 会话绑定,
+        # 跨会话借 uuid 轮询永远查不到状态（见 mooc_api.wait_any 的实测盘口）,
+        # 旧实现因此让 APP 通道静默失效。扫到即换票、失败自动重试 3 次。
+        t0_poll = time.time()
+        deadline_poll = t0_poll + ttl
+        poll_events: list[dict] = []
+        res = None
         try:
-            res = mw.wait_any(seconds=ttl, interval=interval)
+            while time.time() < deadline_poll:
+                # ---- 通道一: 微信（mw 实例）----
+                if mw.wechat_uuid:
+                    try:
+                        d_w = mw.probe_wechat()
+                    except requests.RequestException as exc:
+                        d_w = {"_err": str(exc)[:120]}
+                    if d_w.get("code") == "0002":
+                        mw.wechat_uuid = None
+                    elif d_w.get("status") and d_w.get("openId") and d_w["openId"] not in mw._dead_openids:
+                        scanned = round(time.time() - t0_poll, 1)
+                        mark = time.time()
+                        ex = mw.exchange_wechat(d_w["openId"])
+                        ms = round((time.time() - mark) * 1000)
+                        poll_events.append({"ch": "wechat", "event": "scanned", "at": scanned,
+                                            "exchange_ms": ms, "ok": ex.get("ok"),
+                                            "detail": None if ex.get("ok") else ex})
+                        if ex.get("ok"):
+                            res = {"ok": True, "channel": "wechat", "token": ex["token"],
+                                   "scanned_after": scanned, "exchange_ms": ms,
+                                   "tries": ex.get("tries"), "events": poll_events}
+                            break
+                        if ex.get("reason") == "rejected":
+                            mw._dead_openids.add(d_w["openId"])
+                            mw.wechat_uuid = None
+                # ---- 通道二: APP（ma 实例）----
+                if ma.uuid:
+                    try:
+                        d_a = ma.probe_app()
+                    except requests.RequestException as exc:
+                        d_a = {"_err": str(exc)[:120]}
+                    if isinstance(d_a, dict) and d_a.get("access_token"):
+                        scanned = round(time.time() - t0_poll, 1)
+                        poll_events.append({"ch": "app", "event": "scanned", "at": scanned})
+                        res = {"ok": True, "channel": "app", "token": d_a,
+                               "scanned_after": scanned, "exchange_ms": 0, "events": poll_events}
+                        break
+                time.sleep(interval)
+            if res is None:
+                res = {"ok": False, "timeout": True, "elapsed": round(time.time() - t0_poll, 1),
+                       "events": poll_events}
         except Exception as exc:                # 轮询层异常也不该甩栈
             err = f"{type(exc).__name__}: {exc}"[:160]
             log("POLL_FAIL", cycle=cycle, err=err)

@@ -166,7 +166,7 @@ def load_json(path: Path, default: Any) -> Any:
 def save_json(path: Path, obj: Any) -> None:
     ensure_dir()
     text = json.dumps(obj, ensure_ascii=False, indent=2)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
     tmp.write_text(text, encoding="utf-8")
     if path.exists():                      # 留一份备份：手滑清空任务库/凭据库还能救
         try:
@@ -1268,7 +1268,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if not db["tasks"]:
         print("任务库为空，无法排期。先采集或导入学习任务。", file=sys.stderr)
         return 1
-    start = parse_date(args.start) or date.today()
+    start = parse_date(args.start) or cn_today()
     prof = load_profile()
     if getattr(args, "work_profile", None):
         spec = WORK_PROFILES[args.work_profile]
@@ -1325,6 +1325,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
             print(text)
     if args.out and args.json:
         Path(args.out).write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        _restrict_permissions(Path(args.out))   # 含 login_url 的计划文件同样收权限（审计 中5）
     return 0
 
 

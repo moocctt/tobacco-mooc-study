@@ -577,10 +577,16 @@
       log(`===== ${name} =====`);
       const todo = secs.filter((s) => !DONE.has(s.finish));
       const countable = todo.filter((s) => !SKIP.has(s.type)).length;
-      if (depth === 0) resetCourseProgress(countable);
-      else if (state2.prog) {
-        state2.prog.nestedDone = 0;
-        state2.prog.nestedTotal = countable;
+      // 进度连续性：分母用全部可完成小节、分子预置已完成数——
+      // 暂停后继续学习时面板从上次位置接续，而不是对「剩余工作」从 0 重算
+      const countableAll = secs.filter((s) => !SKIP.has(s.type)).length;
+      const doneCountable = countableAll - countable;
+      if (depth === 0) {
+        resetCourseProgress(countableAll);
+        state2.prog.secDone = doneCountable;
+      } else if (state2.prog) {
+        state2.prog.nestedDone = doneCountable;
+        state2.prog.nestedTotal = countableAll;
       }
       ui();
       log(`\u5C0F\u8282 ${secs.length} \u4E2A, \u5F85\u5904\u7406 ${todo.length}`);
@@ -889,18 +895,6 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       }
       console.log(`[${consoleTag}] ${msg}`);
     }
-    function etaSense(ms) {
-      const m = ms / 6e4;
-      if (m < 0.15) return "一眨眼";
-      if (m < 1) return "喝口水的功夫";
-      if (m < 5) return "一首歌";
-      if (m < 15) return "一杯咖啡";
-      if (m < 45) return "一集短剧";
-      if (m < 100) return "一集电视剧";
-      if (m < 180) return "一场电影";
-      if (m < 480) return "大半天";
-      return "睡一觉";
-    }
     function fmtEta(ms) {
       if (!(ms > 1e3)) return "";
       const s = Math.round(ms / 1e3);
@@ -914,7 +908,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           exact = rm ? `约 ${h} 小时 ${rm} 分钟` : `约 ${h} 小时`;
         }
       }
-      return `${exact}，${etaSense(ms)}`;
+      return exact;
     }
     function pctInfo() {
       const p = state2.prog || {};

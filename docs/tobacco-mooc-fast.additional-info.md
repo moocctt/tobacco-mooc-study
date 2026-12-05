@@ -126,8 +126,8 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 
 ## 第四步：使用
 
-1. 浏览器正常登录 <https://mooc.ctt.cn>（账号密码登录；如遇 APP 动态口令验证，按页面提示用「烟草网络学院」APP 扫码或取口令）；
-2. 登录后随便打开一个课程页或回到首页——**右下角出现橙色悬浮面板**；
+1. 浏览器正常登录 <https://mooc.ctt.cn>。登录页有三种方式：**微信扫码**、**「烟草网络学院」APP 扫码**、**账号密码 + APP 动态口令**（口令在 APP 内获取，输入账密后页面会弹出动态口令输入框）；
+2. 登录后随便打开一个课程页或回到首页——**右下角出现悬浮面板**（暖纸底，强调色自动取自平台品牌色）；
 3. 面板日志出现「登录态可用（已能获取学习任务）」说明一切就绪；
 4. 点 **「开始全部任务」**——脚本自动逐课推进；
    - 停在某个课程/专题页时，按钮变为「开始本课程」，只处理这一门；
@@ -137,7 +137,7 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 
 **日常就三步：打开平台 → 点开始 → 等刷新。**
 <p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-24-fast-ready.png" width="480" alt="面板待机：橙色按钮显示开始全部任务">
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-24-fast-ready.png" width="480" alt="面板待机：按钮显示开始全部任务">
 </p>
 
 <p>
@@ -236,3 +236,4 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 - 平台规则随时可能收紧，方案依赖的机制一旦变更就整体失效；
 - 仅供个人账号的学习进度管理与协议研究，**不得用于代刷、售卖或商业用途**；
 - 本脚本为非官方工具，与平台方无任何关系，不提供任何形式的担保。
+- **法律风险评估**：三类角色的风险阶梯与具体条文分析，见 [docs/legal-risk-assessment.md](https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/docs/legal-risk-assessment.md)（也可在本仓库 docs/ 目录阅读）；

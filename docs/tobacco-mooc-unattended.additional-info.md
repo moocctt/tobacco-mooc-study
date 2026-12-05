@@ -115,8 +115,8 @@ Edge 和 Firefox 一般无需此步。
 
 ## 第四步：使用
 
-1. 浏览器正常登录 <https://mooc.ctt.cn>；
-2. 任意页面右下角出现**绿色悬浮面板**，日志出现「登录态可用（已能获取学习任务）」即就绪；
+1. 浏览器正常登录 <https://mooc.ctt.cn>。登录页有三种方式：**微信扫码**、**「烟草网络学院」APP 扫码**、**账号密码 + APP 动态口令**（口令在 APP 内获取）；
+2. 任意页面右下角出现**悬浮面板**（暖纸底，强调色自动取自平台品牌色），日志出现「登录态可用（已能获取学习任务）」即就绪；
 3. 点 **「开始全部任务」**（或停在课程页点「开始本课程」）；
 4. 想挂过夜：油猴菜单里打开 **「自动续跑」**，把标签页留在后台——刷新、翻页、跳新课程页后它会自己接着跑；
 5. 随时点 **「停止」**：会同步暂停播放器，不再续播；
@@ -124,7 +124,7 @@ Edge 和 Firefox 一般无需此步。
 
 **挂机要点**：把标签页留在后台即可，浏览器对后台标签页的定时器有节流——最稳的挂法是**把标签页单独放一个窗口、不要最小化**，别和几十个标签页挤在一起。
 <p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-27-unattended-ready.png" width="480" alt="面板待机：绿色按钮显示开始全部任务">
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-27-unattended-ready.png" width="480" alt="面板待机：按钮显示开始全部任务">
 </p>
 
 <p>
@@ -223,3 +223,4 @@ Edge 和 Firefox 一般无需此步。
 - 平台规则随时可能收紧，接口一变脚本就可能失效；
 - 仅供个人账号的学习进度管理与协议研究，**不得用于代刷、售卖或商业用途**；
 - 本脚本为非官方工具，与平台方无任何关系，不提供任何形式的担保。
+- **法律风险评估**：三类角色的风险阶梯与具体条文分析，见 [docs/legal-risk-assessment.md](https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/docs/legal-risk-assessment.md)（也可在本仓库 docs/ 目录阅读）；

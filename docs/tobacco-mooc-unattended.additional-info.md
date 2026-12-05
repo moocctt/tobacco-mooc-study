@@ -37,6 +37,10 @@
 3. 装完浏览器右上角出现脚本猫图标——扩展就绪。
 
 脚本猫官网和脚本商店国内可直连，**全程无需代理**。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-scriptcat-install-unattended.png" width="480" alt="脚本猫商店中的无人值守脚本页面，右上角为安装按钮">
+</p>
+
 
 ### 方案 B：篡改猴 Tampermonkey
 
@@ -64,6 +68,10 @@ Chrome 138 起的独立开关，**不开则脚本不运行且不报错**——�
 4. 个别版本还需打开「开发者模式」。
 
 Edge 和 Firefox 一般无需此步。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-chrome-extensions.png" width="480" alt="Chrome 扩展管理页：右上角为开发者模式开关，每个扩展的详情页里有「允许运行用户脚本」开关">
+</p>
+
 
 ## 第三步：安装脚本
 
@@ -71,6 +79,10 @@ Edge 和 Firefox 一般无需此步。
 
 - 无人值守：<https://greasyfork.org/zh-CN/scripts/604496>
 - 打开 → 点「安装此脚本」→ 扩展弹窗确认。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-greasyfork-install-unattended.png" width="480" alt="GreasyFork 上的无人值守脚本页面，绿色安装此脚本按钮">
+</p>
+
 
 **方式 B：脚本猫商店安装**
 
@@ -95,12 +107,24 @@ Edge 和 Firefox 一般无需此步。
 6. 一门课播完，面板进度走一格；全部完成页面自动刷新落学时。
 
 **挂机要点**：把标签页留在后台即可，浏览器对后台标签页的定时器有节流——最稳的挂法是**把标签页单独放一个窗口、不要最小化**，别和几十个标签页挤在一起。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-27-unattended-ready.png" width="480" alt="面板待机：绿色按钮显示开始全部任务">
+</p>
+
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-29-unattended-playing.png" width="480" alt="面板播放中：副行显示已播时长与体感剩余时间">
+</p>
+
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-30-unattended-progress.png" width="480" alt="面板进度更新：日志按 20% 打点">
+</p>
+
 
 ## 使用建议与技巧
 
 - 播放器会被自动静音、降为普清：省带宽、后台稳定，不影响平台记录；
 - 每天学时配额约 24 小时，平台到顶后不再记账，脚本会等超时并提示「平台未记录完成」——等次日即可；
-- **所有班级类任务**（各类培训班，不限专卖学习）会自动展开在线课程逐门播放（0.0.23 起）；直播需按时真实参加；
+- **某些班级类任务**（如各类培训班）会自动展开在线课程逐门播放（0.0.23 起）；直播需按时真实参加；
 - 面板可拖拽、折叠，位置和状态会记住；日志保留最近 60 行。
 
 ## 常见问题（FAQ）

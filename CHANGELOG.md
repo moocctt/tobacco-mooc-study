@@ -3,6 +3,14 @@
 > 本文件由 `scripts/changelog.js` 从 git 提交历史自动生成，请勿手工编辑。
 > 版本号取自 userscript 的 `@version`：脚本靠它触发脚本站更新，所以升版之后的改动归入「未发布」。
 
+## 未发布
+
+> 已合并但尚未升版（当前发布版为 0.0.24）。
+
+### 其他
+
+- docs+fix: 小白友好文档重写、README 原理加深、专题 link-pc 路由识别 (#42) ([dcf25d6](https://github.com/moocctt/tobacco-mooc-study/commit/dcf25d6b48b4940cb95d02abbd0ae0b0a49b9f44))
+
 ## 0.0.24 — 2026-12-05
 
 ### 其他

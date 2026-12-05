@@ -37,6 +37,10 @@
 1. 浏览器打开官网 <https://scriptcat.org/>；
 2. 首页点「下载」→ 按提示安装（支持 Chrome / Edge / Firefox）；
 3. 装完浏览器右上角会出现脚本猫图标——扩展就绪。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-scriptcat-home.png" width="480" alt="脚本猫官网：首页有「添加到 Chrome 浏览器」按钮与脚本搜索">
+</p>
+
 
 脚本猫官网和它的脚本商店都在国内可直连，**整个流程不需要任何代理**。
 <p>
@@ -53,14 +57,26 @@
 1. **换 Edge 商店装篡改猴**（最省事）：Edge 浏览器或 Chrome 里打开
    <https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd>
    ——微软商店国内可直连，装出来的篡改猴在 Chrome 里也能用（Chrome 允许安装 Edge 商店提供的 crx 包时需从 Edge 商店页面安装到 Edge；若想在 Chrome 用，见第 3 条）。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-edge-store-tampermonkey.png" width="480" alt="微软 Edge 商店中的篡改猴页面：1300 万+ 用户、特别推荐">
+</p>
+
 2. **开代理**再访问谷歌商店：有代理工具的用户直接走这条路。
-3. **离线 crx 安装**：从篡改猴官方 GitHub Releases（<https://github.com/Tampermonkey/tampermonkey/releases>）下载 crx，Chrome 打开 `chrome://extensions` → 右上角开「开发者模式」→ 把 crx 拖进页面。**只从官方渠道下载**，来路不明的 crx 不要装。
+3. **离线 crx 安装**：从篡改猴官方 GitHub Releases（<https://github.com/Tampermonkey/tampermonkey/releases>）下载 crx，Chrome 打开 `chrome://extensions` → 右上角开「开发者模式」→ 把 crx 拖进页面。**只从官方渠道下载**，来路不明的 crx 不要装。也可以在篡改猴官网 <https://www.tampermonkey.net/> 按浏览器下载。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-tampermonkey-site.png" width="480" alt="篡改猴官网下载页：按 Chrome/Edge/Firefox 等浏览器提供下载入口">
+</p>
+
 4. **Firefox 用户**：直接在 Firefox 附加组件中心装 <https://addons.mozilla.org/firefox/addon/tampermonkey/>（国内一般可直连）。
 
 ### 方案 C：暴力猴 Violentmonkey
 
 1. Firefox 用户：<https://addons.mozilla.org/firefox/addon/violentmonkey/>；
 2. Chrome/Edge 用户：从官方 GitHub Releases <https://github.com/violentmonkey/violentmonkey/releases> 下载 crx，按方案 B 第 3 条的方式拖入（需开「开发者模式」）；
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-violentmonkey-releases.png" width="480" alt="暴力猴官方 GitHub Releases 页面：下载对应版本的 crx">
+</p>
+
 3. 或在 Edge 商店搜索 Violentmonkey 安装。
 
 ## 第二步：给扩展「允许运行用户脚本」的权限
@@ -101,6 +117,10 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 1. 打开源码页：<https://github.com/moocctt/tobacco-mooc-study/raw/refs/heads/main/userscript/tobacco-mooc-fast.user.js>（GitHub 打不开时，可先解决 GitHub 访问，或在本仓库页面下载后用记事本打开复制全部内容）；
 2. 点浏览器右上角扩展图标 → 篡改猴选「添加新脚本」（`+` 号）/ 脚本猫选「新建脚本」/ 暴力猴选「添加新脚本」；
 3. 把编辑器里的模板**全部删掉**，粘贴源码 → `Ctrl+S` 保存。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-greasyfork-code.png" width="480" alt="GreasyFork 代码页：带行号的脚本源码，可全选复制">
+</p>
+
 
 > 复制时注意别漏掉第一行 `// ==UserScript==`——缺它扩展不认这份脚本，也不会报错，只会在列表里显示一条空白。
 

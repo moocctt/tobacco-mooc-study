@@ -4,7 +4,6 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
-
 import tobacco
 
 
@@ -96,3 +95,57 @@ def test_task_id_stable_for_same_input():
     b = tobacco.task_id("同一门课", "2026 必修")
     c = tobacco.task_id("同一门课", "2026 选修")
     assert a == b and a != c
+
+
+# ---------------- save_json：tmp 掺 pid 的原子写 ---------------- #
+
+def test_save_json_roundtrip(tmp_path):
+    import json
+
+    p = tmp_path / "data.json"
+    tobacco.save_json(p, {"a": 1, "清单": ["x"]})
+    assert json.loads(p.read_text(encoding="utf-8")) == {"a": 1, "清单": ["x"]}
+    assert tobacco.load_json(p, None) == {"a": 1, "清单": ["x"]}
+
+
+def test_save_json_tmp_name_carries_pid_and_leaves_no_residue(tmp_path, monkeypatch):
+    """tmp 名掺 pid：两个进程并发写同一份库不会互踩同一份半成品。"""
+    import os
+    import pathlib
+
+    p = tmp_path / "data.json"
+    captured: dict[str, str] = {}
+    orig_replace = pathlib.Path.replace
+
+    def spy_replace(self, target):
+        captured["src"] = str(self)
+        return orig_replace(self, target)
+
+    monkeypatch.setattr(pathlib.Path, "replace", spy_replace)
+    monkeypatch.setattr(os, "getpid", lambda: 31337)
+    tobacco.save_json(p, {"v": 1})
+    assert captured["src"].endswith(".json.31337.tmp"), \
+        "tmp 文件名必须掺进程号，防并发互踩"
+    assert not list(tmp_path.glob("*.tmp")), "原子替换完成后不允许残留 tmp"
+    assert p.exists()
+
+
+def test_save_json_keeps_bak_of_previous_content(tmp_path):
+    p = tmp_path / "data.json"
+    tobacco.save_json(p, {"v": 1})
+    tobacco.save_json(p, {"v": 2})
+    bak = p.with_suffix(p.suffix + ".bak")
+    assert bak.exists(), "第二次起要留备份：手滑清空任务库还能救"
+    import json
+
+    assert json.loads(bak.read_text(encoding="utf-8")) == {"v": 1}
+    assert json.loads(p.read_text(encoding="utf-8")) == {"v": 2}
+
+
+def test_load_json_falls_back_to_bak_when_main_corrupt(tmp_path, capsys):
+    p = tmp_path / "data.json"
+    tobacco.save_json(p, {"v": 1})
+    tobacco.save_json(p, {"v": 1})                 # 第二次起才留 .bak
+    p.write_text("{corrupt", encoding="utf-8")       # 半写损坏
+    assert tobacco.load_json(p, None) == {"v": 1}
+    assert "已改用备份" in capsys.readouterr().err

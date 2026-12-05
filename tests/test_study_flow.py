@@ -5,9 +5,8 @@
 """
 from __future__ import annotations
 
-import pytest
-
 import mooc_study as MS
+import pytest
 from mooc_tasks import AuthExpired
 
 
@@ -296,3 +295,33 @@ def test_wait_finish_respects_deadline(fast):
         assert real_time.time() - t0 < 5, "deadline 已过应立即返回，不该等满 timeout"
     finally:
         MS._req = original
+
+
+# ---------------- 入口 chunk 下界（审计 低10） ---------------- #
+
+def test_chunk_lower_bound_clamped_to_30(monkeypatch):
+    """--chunk<=0 会每轮提交 0 秒空转 600 轮：入口必须钳到下界 30。"""
+    seen: dict[str, int] = {}
+
+    monkeypatch.setattr(MS, "load_session",
+                        lambda: ("tok", {"token_source": "app-login",
+                                         "expires_at": "2099-01-01"}))
+    monkeypatch.setattr(MS, "api_session", lambda token: object())
+
+    def offline(*_a, **_k):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(MS, "net_hours", offline)
+    monkeypatch.setattr(MS, "resolve_course", lambda s, x: ("cid-1", "假课程"))
+
+    def fake_run_targets(s, targets, *, chunk, dry_run, wait):
+        seen["chunk"] = chunk
+        return {"courses": len(targets), "done": 0, "total": 0,
+                "failed": 0, "confirmed": 0}
+
+    monkeypatch.setattr(MS, "run_targets", fake_run_targets)
+
+    for raw, want in (("0", 30), ("-5", 30), ("45", 45), ("600", 600)):
+        rc = MS._main(["--course", "假课程", "--chunk", raw])
+        assert rc == 0
+        assert seen["chunk"] == want, f"--chunk {raw} 应被钳成 {want}"

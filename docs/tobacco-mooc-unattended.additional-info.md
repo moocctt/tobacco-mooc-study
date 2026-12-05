@@ -128,7 +128,7 @@ Edge 和 Firefox 一般无需此步。
 </p>
 
 <p>
-  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-29-unattended-playing.png" width="480" alt="面板播放中：副行显示已播时长与体感剩余时间">
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-29-unattended-playing.png" width="480" alt="面板播放中：副行显示已播时长与预估剩余时间">
 </p>
 
 <p>

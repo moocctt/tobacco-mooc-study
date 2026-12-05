@@ -503,10 +503,16 @@
       log(`===== ${name} =====`);
       const todo = secs.filter((s) => !DONE.has(s.finish));
       const countable = todo.filter((s) => !SKIP.has(s.type)).length;
-      if (depth === 0) resetCourseProgress(countable);
-      else if (state2.prog) {
-        state2.prog.nestedDone = 0;
-        state2.prog.nestedTotal = countable;
+      // 进度连续性：分母用全部可完成小节、分子预置已完成数——
+      // 暂停后继续学习时面板从上次位置接续，而不是对「剩余工作」从 0 重算
+      const countableAll = secs.filter((s) => !SKIP.has(s.type)).length;
+      const doneCountable = countableAll - countable;
+      if (depth === 0) {
+        resetCourseProgress(countableAll);
+        state2.prog.secDone = doneCountable;
+      } else if (state2.prog) {
+        state2.prog.nestedDone = doneCountable;
+        state2.prog.nestedTotal = countableAll;
       }
       ui();
       log(`\u5C0F\u8282 ${secs.length} \u4E2A, \u5F85\u5904\u7406 ${todo.length}`);
@@ -813,18 +819,6 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       const overall = coursesTotal > 1 ? Math.min(1, ((Number(p.coursesDone) || 0) + courseFrac) / coursesTotal) : courseFrac;
       return { pct: Math.round(overall * 100), secTotal, coursesTotal };
     }
-    function etaSense(ms) {
-      const m = ms / 6e4;
-      if (m < 0.15) return "\u4E00\u7728\u773C";
-      if (m < 1) return "\u559D\u53E3\u6C34\u7684\u529F\u592B";
-      if (m < 5) return "\u4E00\u9996\u6B4C";
-      if (m < 15) return "\u4E00\u676F\u5496\u5561";
-      if (m < 45) return "\u4E00\u96C6\u77ED\u5267";
-      if (m < 100) return "\u4E00\u96C6\u7535\u89C6\u5267";
-      if (m < 180) return "\u4E00\u573A\u7535\u5F71";
-      if (m < 480) return "\u5927\u534A\u5929";
-      return "\u7761\u4E00\u89C9";
-    }
     function fmtEta(ms) {
       if (!(ms > 1e3)) return "";
       const s = Math.round(ms / 1e3);
@@ -838,7 +832,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           exact = rm ? `约 ${h} 小时 ${rm} 分钟` : `约 ${h} 小时`;
         }
       }
-      return `${exact}，${etaSense(ms)}`;
+      return exact;
     }
     function fmtDuration(value) {
       const s = Math.max(0, Math.trunc(Number(value) || 0));
@@ -1333,6 +1327,15 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     if (!media) return [false, "\u64AD\u653E\u9875\u672A\u51FA\u73B0\u64AD\u653E\u5668"];
     const item = findSectionItem(sec.name);
     if (item) item.click();
+    // 续播定位：跳到服务端已记录的播放位置（平台不一定会自动续位）
+    const resumeAt = Number(sec.studied) || 0;
+    if (resumeAt > 30) {
+      const m2 = await waitFor(pickMedia, 8e3);
+      if (m2 && m2.duration && resumeAt < m2.duration - 5 && m2.currentTime < resumeAt - 5) {
+        m2.currentTime = resumeAt;
+        panel.log(`\u21A9 \u7EED\u64AD: \u8DF3\u5230\u5DF2\u5B66\u4F4D\u7F6E ${Math.round(resumeAt)}s`);
+      }
+    }
     reqWakeLock();
     reqWakeLock();
     const deadline = Date.now() + (media.duration || 3600) * 1e3 * 2 + 3e5;

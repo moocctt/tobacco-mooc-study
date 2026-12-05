@@ -333,7 +333,7 @@
         if (body.total && all.length >= Number(body.total)) break;
       }
       const kept = taskFilter(all);
-      // 被过滤掉的任务给出原因，否则像「专卖学习」这类 businessType 不在 [1,2] 的任务会被静默丢弃，无从诊断
+      // 被过滤掉的任务给出原因，否则像「专卖学习」这类 businessType 不在 [1,2] 的任务会被静默丢弃，无从核对
       const dropped = all.filter((t) => !kept.includes(t));
       if (dropped.length) {
         const reasons = dropped.slice(0, 10).map((t) => {
@@ -541,7 +541,7 @@
           const serverStudied = snap ? snap.studied : null;
           const grew = serverStudied !== null && serverStudied > lastStudied;
           if (grew) lastStudied = serverStudied;
-          log(`[\u8BCA\u65AD] \u5DF2\u62A5 ${submitted}s | rem ${rem}s | \u670D\u52A1\u7AEF\u5B66\u65F6 ${serverStudied === null ? "?" : serverStudied + "s"} | finish ${snap ? snap.finish : "?"} | ${grew ? "\u5DF2\u5165\u8D26" : "\u672A\u589E\u957F"}`);
+          log(`[\u6838\u5BF9] \u5DF2\u62A5 ${submitted}s | rem ${rem}s | \u670D\u52A1\u7AEF\u5B66\u65F6 ${serverStudied === null ? "?" : serverStudied + "s"} | finish ${snap ? snap.finish : "?"} | ${grew ? "\u5DF2\u5165\u8D26" : "\u672A\u589E\u957F"}`);
           if (!grew && !remDropped && stagnantReports >= DIAG_STALL_REPORTS) {
             throw new StudyNotCredited(
               `\u8FDE\u7EED ${stagnantReports} \u8F6E\u5269\u4F59\u65F6\u957F\u4E0E\u670D\u52A1\u7AEF\u5B66\u65F6\u5747\u672A\u589E\u957F\uFF08\u5DF2\u62A5 ${submitted}s, \u670D\u52A1\u7AEF ${serverStudied === null ? "?" : serverStudied + "s"}\uFF09\uFF0C\u505C\u6B62\u7A7A\u8F6C\uFF0C\u591A\u4E3A\u5F53\u65E5\u5B66\u65F6\u914D\u989D\u5DF2\u7528\u5C3D`,

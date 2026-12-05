@@ -319,7 +319,7 @@
         if (body.total && all.length >= Number(body.total)) break;
       }
       const kept = taskFilter(all);
-      // 被过滤掉的任务给出原因，否则像「专卖学习」这类 businessType 不在 [1,2] 的任务会被静默丢弃，无从诊断
+      // 被过滤掉的任务给出原因，否则像「专卖学习」这类 businessType 不在 [1,2] 的任务会被静默丢弃，无从核对
       const dropped = all.filter((t) => !kept.includes(t));
       if (dropped.length) {
         const reasons = dropped.slice(0, 10).map((t) => {

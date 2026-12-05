@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Input, Modal, Select, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { CaretRightOutlined, PauseOutlined, ClockCircleOutlined, DownloadOutlined } from '@ant-design/icons';
 import { api, type CourseInfo, type EngineStatus, type ScheduleCfg, type TaskRow } from '../lib/api';
+import { csvEsc } from '../lib/csv';
 import { sfx } from '../lib/sfx';
 import type { ColumnsType } from 'antd/es/table';
 
@@ -193,16 +194,10 @@ export default function Tasks() {
   const [detailBid, setDetailBid] = useState<string | null>(null);
   const csv = () => {
     const head = '任务名,类型,必修,状态,已学(学时),截止';
-    const esc = (v: unknown) => {
-      const s = String(v);
-      // CSV 公式注入防护：以 =+-@ 或制表符开头的值前置单引号，防 Excel/WPS 当公式执行
-      const guarded = /^[=+\-@\t]/.test(s) ? `'${s}` : s;
-      return `"${guarded.replace(/"/g, '""')}"`;
-    };
     const lines = all.map((t) => [
       t.name, t.kind, t.required ? '必修' : '选修', t.state, t.studiedH,
       t.endTime ? new Date(t.endTime).toLocaleString('zh-CN') : '',
-    ].map(esc).join(','));
+    ].map(csvEsc).join(','));
     const blob = new Blob(['\uFEFF' + head + '\r\n' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

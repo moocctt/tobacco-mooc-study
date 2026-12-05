@@ -11,7 +11,7 @@
 - 一门 4 学时（约 2 小时视频）的课，**5 分钟左右**自动走到 100%；
 - 自动逐课、逐小节推进，视频、音频、文档、外链、图片全部处理；
 - 学时报满自动发出「结算终报」，课程和上级专题随之显示已完成；
-- **所有班级类任务**（各类培训班，「专卖学习」只是其中之一）会自动展开成在线课程逐门处理；
+- **某些班级类任务**（如各类培训班）会自动展开成在线课程逐门处理；
 - 考试、问卷、需要真实作答的内容**不会碰**，如实跳过并告诉你。
 
 不需要挂机等待，点一个按钮，看着面板进度走完，刷新页面学时就落袋了。
@@ -39,6 +39,10 @@
 3. 装完浏览器右上角会出现脚本猫图标——扩展就绪。
 
 脚本猫官网和它的脚本商店都在国内可直连，**整个流程不需要任何代理**。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-scriptcat-install.png" width="480" alt="脚本猫商店中的快速刷课脚本页面，右上角为安装按钮">
+</p>
+
 
 ### 方案 B：篡改猴 Tampermonkey
 
@@ -69,6 +73,10 @@ Chrome 138 起，浏览器把用户脚本收进了独立开关。**不开这一�
 4. 个别版本还需要回到扩展页打开右上角「开发者模式」。
 
 Edge 和 Firefox 一般没有这道开关，装好即可。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-chrome-extensions.png" width="480" alt="Chrome 扩展管理页：右上角为开发者模式开关，每个扩展的详情页里有「允许运行用户脚本」开关">
+</p>
+
 
 ## 第三步：安装脚本
 
@@ -78,6 +86,10 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 
 - 快速刷课：<https://greasyfork.org/zh-CN/scripts/604497>
 - 打开页面 → 点绿色的「安装此脚本」→ 扩展弹出确认 → 确认。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-greasyfork-install.png" width="480" alt="GreasyFork 上的快速刷课脚本页面，绿色安装此脚本按钮">
+</p>
+
 
 **方式 B：脚本猫商店安装**（脚本猫用户首选）
 
@@ -104,12 +116,24 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 6. 完成后在「我的任务」/ 专题页确认状态为已完成。
 
 **日常就三步：打开平台 → 点开始 → 等刷新。**
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-24-fast-ready.png" width="480" alt="面板待机：橙色按钮显示开始全部任务">
+</p>
+
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-25-fast-running.png" width="480" alt="面板学习中：进度条推进、日志逐条入账">
+</p>
+
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/live-26-fast-done.png" width="480" alt="面板完成：复位等待下一门">
+</p>
+
 
 ## 使用建议与技巧
 
 - **每天有 24 小时学时配额**（平台按日累计上限）。配额用完后继续上报不会入账，脚本会检测到并明确提示「当天配额已用完，次日再试」——这不是脚本的错，是平台的天花板。
 - 一批任务里夹杂考试、问卷，脚本会跳过它们并写进日志，**考试请自己认真作答**。
-- **所有班级类任务**（既有直播又有在线课程的培训班，不限专卖学习）会自动展开课程列表逐门处理；直播需要按时真实参加，脚本不代劳。
+- **某些班级类任务**（既有直播又有在线课程的培训班）会自动展开课程列表逐门处理；直播需要按时真实参加，脚本不代劳。
 - 面板可以拖拽、折叠，位置和状态会记住；日志区保留最近 60 行，出问题先看日志。
 - 油猴菜单里可以调「单档秒数」（默认 600，≥30），一般不用动。
 
@@ -160,7 +184,7 @@ Edge 和 Firefox 一般没有这道开关，装好即可。
 <details>
 <summary>班级类任务（培训班、专卖学习等）会处理吗？</summary>
 
-会（0.0.23 起）。**所有班级类任务**（businessType 5，包括各类培训班）都会自动展开为在线课程列表逐门处理；直播需要按时真实参加，日志里会说明直播数量。
+支持（0.0.23 起）。**某些班级类任务**（businessType 5，如各类培训班）会自动展开为在线课程列表逐门处理；直播需要按时真实参加，日志里会说明直播数量。平台班级结构多样，若你的班级展开失败，把面板日志发给我们补充适配。
 
 </details>
 

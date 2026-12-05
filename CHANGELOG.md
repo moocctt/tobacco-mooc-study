@@ -9,6 +9,7 @@
 
 ### 文档
 
+- **guide**: 小白文档补充全流程截图 (#44) ([8cfee1f](https://github.com/moocctt/tobacco-mooc-study/commit/8cfee1fcf76b73702a9718fb72c332e2d7e47b40))
 - 班级任务说明泛化——所有班级类任务（培训班）均自动展开，不限专卖学习 (#43) ([3ebc90a](https://github.com/moocctt/tobacco-mooc-study/commit/3ebc90ac4a0c253569a60fc09dcfe5c566e6602f))
 
 ### 其他

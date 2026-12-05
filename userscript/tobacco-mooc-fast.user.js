@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 快速刷课学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.23
+// @version      0.0.24
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -398,9 +398,10 @@
     async function openCourse(courseId) {
       const [code, det] = await api2.req("POST", API.REGISTER, { data: { courseId } });
       if (code !== 200 || typeof det !== "object" || !det) return openLibraryCourse(courseId);
-      state2.versionId = det.versionId || "";
+      if (!det.versionId) throw new Error("课程注册响应缺少 versionId, 请刷新页面后重试");
+      state2.versionId = det.versionId;
       state2.isRegister = !!det.register;
-      return [det, await sections(courseId, det.versionId || "", det.register || false), false];
+      return [det, await sections(courseId, det.versionId, det.register || false), false];
     }
     async function openLibraryCourse(courseId) {
       await api2.req("POST", API.REGISTER_STUDY, { data: { courseId, type: 1, isRequired: 0 } });
@@ -509,7 +510,8 @@
           return [true, "\u8BE5\u5C0F\u8282\u65E0\u5269\u4F59\u65F6\u957F"];
         }
         if (total === null) total = rem + (Number(sec.studied) || 0);
-        const step = Math.min(step0, rem, API.MAX_STEP);
+        // rem<1 的碎秒向上取整为 1s：studyTime=0 的上报会被平台忽略
+        const step = Math.min(step0, Math.max(1, rem), API.MAX_STEP);
         reports += 1;
         const isMedia = MEDIA.has(sec.type);
         // 平台只在 flush=true 的终报后把小节 finishStatus 翻成已完成：学时报满的最后一轮必须带 flush=true，
@@ -662,7 +664,7 @@
         } else {
           const tasks = await undoneTasks();
           // 班级任务（businessType 5，如专卖学习培训班）展开为在线课程列表；直播/活动不处理
-          const targets = [];
+          let targets = [];
           for (const t of tasks) {
             if (t.businessType !== 5) {
               targets.push(t);
@@ -673,6 +675,8 @@
             log(`班级「${String(t.name || "").slice(0, 20)}」展开为在线课程 ${cids.length} 门${liveN ? `, 直播/活动 ${liveN} 场需按时参加, 不代处理` : ""}`);
             for (const cid of cids) targets.push({ businessId: cid, name: t.name });
           }
+          const seenBid = new Set();
+          targets = targets.filter((t) => seenBid.has(String(t.businessId)) ? false : (seenBid.add(String(t.businessId)), true));
           state2.prog.coursesTotal = targets.length;
           ui();
           log(`\u5F53\u524D\u4E0D\u662F\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 \u6267\u884C\u4E2A\u4EBA\u5B66\u4E60\u4EFB\u52A1: \u672A\u5B8C\u6210 ${targets.length} \u95E8`);
@@ -725,6 +729,7 @@
         return { quotaHit, creditHit, ok: false, authFailed: !!(e && e.auth) };
       } finally {
         state2.running = false;
+        state2.failed = failCount;
         state2.course = "";
         state2.section = "";
         if (lock2) lock2.release();
@@ -970,6 +975,8 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           else if (sub) bits.push(`${submittedWord} ${fmtDuration(sub)}`);
           const eta = fmtEta(p.etaMs);
           if (eta) bits.push(eta);
+        } else if (state2.failed) {
+          bits.push(`上次失败 ${state2.failed} 处, 见日志`);
         }
         subEl.textContent = bits.join("，");
         subEl.style.display = bits.length ? "" : "none";
@@ -1219,6 +1226,9 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     }
     function watchTheme() {
       let last = "";
+      let slowTick = 4; // 首个 tick 即做一次慢采样
+      let cachedPlat = null;
+      let cachedPage = { bg: "", fg: "", font: "" };
       const tick = () => {
         if (!box) return;
         ui();
@@ -1234,12 +1244,14 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           box.style.top = "auto";
           box.style.bottom = "max(16px, env(safe-area-inset-bottom))";
         }
-        let theme = headerColor(fallbackColor);
-        if (theme.bg === fallbackColor) {
-          const plat = platformAccent();
-          if (plat) theme = plat;
+        slowTick = (slowTick + 1) % 5;
+        if (slowTick === 0) {
+          cachedPlat = platformAccent();
+          cachedPage = platformSurface();
         }
-        const page = platformSurface();
+        let theme = headerColor(fallbackColor);
+        if (theme.bg === fallbackColor && cachedPlat) theme = cachedPlat;
+        const page = cachedPage;
         const key = `${theme.bg}|${theme.light ? "L" : "D"}|${page.bg}|${page.fg}|${page.font}`;
         if (key === last) return;
         last = key;
@@ -1304,7 +1316,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       }
     }
   };
-  var state = { running: false, stopFlag: false, course: "", section: "", round: 0, submitted: 0, collapsed: false, pinned: false, stacked: false, prog: { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null } };
+  var state = { running: false, stopFlag: false, course: "", section: "", round: 0, submitted: 0, failed: 0, collapsed: false, pinned: false, stacked: false, prog: { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null } };
   var hunter = createTokenHunter({ log: (m) => panel.log(m) }); // panel.log lazy ref: panel exists by boot time, so storage-restored token shows in panel too
   var api = createApi({ hunter, log: (m) => panel.log(m) });
   // 旧版本把明文账密存进了 GM；脚本已不再使用，启动即清除

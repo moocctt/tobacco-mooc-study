@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 无人值守学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.23
+// @version      0.0.24
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -456,7 +456,8 @@
           total = rem + (Number(sec.studied) || 0);
           maxRounds = computeMaxRounds(total, step0, config2.roundsSlack);
         }
-        const step = Math.min(step0, rem, API.MAX_STEP);
+        // rem<1 的碎秒向上取整为 1s：studyTime=0 的上报会被平台忽略
+        const step = Math.min(step0, Math.max(1, rem), API.MAX_STEP);
         const isMedia = MEDIA.has(sec.type);
         // 平台只在 flush=true 的终报后把小节 finishStatus 翻成已完成（与快刷同一机制）
         const isFinal = rem - step <= 0;
@@ -644,6 +645,7 @@
         return { quotaHit, ok: false, authFailed: !!(e && e.auth) };
       } finally {
         state2.running = false;
+        state2.failed = failCount;
         state2.course = "";
         state2.section = "";
         if (lock2) lock2.release();
@@ -889,6 +891,8 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           else if (sub) bits.push(`${submittedWord} ${fmtDuration(sub)}`);
           const eta = fmtEta(p.etaMs);
           if (eta) bits.push(eta);
+        } else if (state2.failed) {
+          bits.push(`上次失败 ${state2.failed} 处, 见日志`);
         }
         subEl.textContent = bits.join("，");
         subEl.style.display = bits.length ? "" : "none";
@@ -1138,6 +1142,9 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     }
     function watchTheme() {
       let last = "";
+      let slowTick = 4; // 首个 tick 即做一次慢采样
+      let cachedPlat = null;
+      let cachedPage = { bg: "", fg: "", font: "" };
       const tick = () => {
         if (!box) return;
         ui();
@@ -1153,12 +1160,14 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           box.style.top = "auto";
           box.style.bottom = "max(16px, env(safe-area-inset-bottom))";
         }
-        let theme = headerColor(fallbackColor);
-        if (theme.bg === fallbackColor) {
-          const plat = platformAccent();
-          if (plat) theme = plat;
+        slowTick = (slowTick + 1) % 5;
+        if (slowTick === 0) {
+          cachedPlat = platformAccent();
+          cachedPage = platformSurface();
         }
-        const page = platformSurface();
+        let theme = headerColor(fallbackColor);
+        if (theme.bg === fallbackColor && cachedPlat) theme = cachedPlat;
+        const page = cachedPage;
         const key = `${theme.bg}|${theme.light ? "L" : "D"}|${page.bg}|${page.fg}|${page.font}`;
         if (key === last) return;
         last = key;
@@ -1257,7 +1266,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       }
     }
   };
-  var state = { running: false, stopFlag: false, course: "", section: "", round: 0, submitted: 0, collapsed: false, pinned: false, stacked: false, prog: { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null } };
+  var state = { running: false, stopFlag: false, course: "", section: "", round: 0, submitted: 0, failed: 0, collapsed: false, pinned: false, stacked: false, prog: { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null } };
   var hunter = createTokenHunter({ log: (m) => panel.log(m) }); // panel.log lazy ref: panel exists by boot time, so storage-restored token shows in panel too
   var api = createApi({ hunter, log: (m) => panel.log(m) });
   // 旧版本把明文账密存进了 GM；脚本已不再使用，启动即清除
@@ -1317,7 +1326,10 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
   async function playSection(sec, { courseId, depth }) {
     panel.log(`\u25B6 \u64AD\u653E: ${sec.name}`);
     if (!onStudyPage(courseId)) location.hash = `#/study/course/detail/1&${courseId}`;
-    const media = await waitFor(() => document.querySelector("video, audio"), 2e4);
+    const pickMedia = () => Array.from(document.querySelectorAll("video, audio"))
+      .filter((x) => x.isConnected)
+      .sort((a, b) => ((b.videoWidth || b.offsetWidth || 0) * (b.videoHeight || b.offsetHeight || 0)) - ((a.videoWidth || a.offsetWidth || 0) * (a.videoHeight || a.offsetHeight || 0)))[0] || null;
+    const media = await waitFor(pickMedia, 2e4);
     if (!media) return [false, "\u64AD\u653E\u9875\u672A\u51FA\u73B0\u64AD\u653E\u5668"];
     const item = findSectionItem(sec.name);
     if (item) item.click();
@@ -1326,7 +1338,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     const deadline = Date.now() + (media.duration || 3600) * 1e3 * 2 + 3e5;
     let lastPct = 0, lastLoc = -1, stalls = 0;
     function syncProgress(depth2) {
-      const mm = document.querySelector("video, audio");
+      const mm = pickMedia();
       if (!mm) return;
       const d = mm.duration, c = mm.currentTime;
       if (!d || !isFinite(d) || !isFinite(c)) return;
@@ -1354,7 +1366,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       }
       const p = await chapterProgress(courseId, sec.id).catch(() => null);
       if (p && DONE.has(p.finishStatus)) return [true, "\u64AD\u653E\u5B8C\u6210"];
-      const m = document.querySelector("video, audio");
+      const m = pickMedia();
       const dur = m && m.duration || sec.totalTime || 0;
       const loc = Number(p && p.lessonLocation) || 0;
       const cur = m && isFinite(m.currentTime) ? m.currentTime : loc;

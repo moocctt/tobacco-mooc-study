@@ -11,7 +11,7 @@ const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
 if (isFast) {
-  check("快刷不定义 etaSense（生活化参照已移除）", !/function etaSense\(/.test(src));
+  check("定义 etaSense（按钮总进度生活化参照）", /function etaSense\(/.test(src));
   check("快刷定义 fmtEta", /function fmtEta\(/.test(src));
   check("快刷状态与进度携带 etaMs", /etaMs/.test(src));
   check("快刷副行插入 ETA", /fmtEta\(p\.etaMs\)/.test(src));

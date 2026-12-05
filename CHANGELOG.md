@@ -3,9 +3,17 @@
 > 本文件由 `scripts/changelog.js` 从 git 提交历史自动生成，请勿手工编辑。
 > 版本号取自 userscript 的 `@version`：脚本靠它触发脚本站更新，所以升版之后的改动归入「未发布」。
 
-## 未发布
+## 0.0.24 — 2026-12-05
 
-> 已合并但尚未升版（当前发布版为 0.0.23）。
+### 其他
+
+- 0.0.24 —— 边界加固与性能打磨 (#41) ([8cb7397](https://github.com/moocctt/tobacco-mooc-study/commit/8cb7397084a39b23da53c2f124c7e66d5bcc16b1))
+
+## 0.0.23 — 2026-12-01
+
+### 新功能
+
+- 终报 flush=true 结算专题，班级任务自动展开，面板主题采样 (0.0.23) ([5cd7ca4](https://github.com/moocctt/tobacco-mooc-study/commit/5cd7ca44fb0cb2c07e41ee1bee76c2985ea3e3c7))
 
 ### 修复
 
@@ -20,12 +28,6 @@
 ### 杂务
 
 - .impeccable/ 本地设计稿不入库 (#39) ([417b976](https://github.com/moocctt/tobacco-mooc-study/commit/417b9763b3492ed2fdcc630d56f8923b628d70dd))
-
-## 0.0.23 — 2026-12-01
-
-### 新功能
-
-- 终报 flush=true 结算专题，班级任务自动展开，面板主题采样 (0.0.23) ([5cd7ca4](https://github.com/moocctt/tobacco-mooc-study/commit/5cd7ca44fb0cb2c07e41ee1bee76c2985ea3e3c7))
 
 ## 0.0.22 — 2026-11-21
 

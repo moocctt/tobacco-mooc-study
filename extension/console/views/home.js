@@ -41,6 +41,7 @@ function startApPoll(onChange) {
 }
 
 export function renderHome(host, s) {
+  if (!host.isConnected) { stopApPoll(); return; } // 宿主已脱离 DOM: 停轮询, 不再渲染死子树
   const activeKey = s.accounts.find((a) => a.active)?.key || 'default';
   const sig = JSON.stringify([s.hours, s.rows, s.loading, s.runs, s.error, s.unlocked, s.history,
     s.accounts.map((a) => [a.key, a.active]), apStatus]);

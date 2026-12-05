@@ -98,11 +98,11 @@ async function doOpenCourseTab(rawUrl) {
 const consoleUrl = (opts = {}) => buildConsoleUrl(chrome.runtime.getURL("/console.html"), opts);
 async function openConsoleLogin(opts = {}) {
   const active = opts.active ?? true;
-  const pat = new URLPattern({ protocol: "chrome-extension", hostname: chrome.runtime.id, pathname: "/console.html" });
+  const pat = typeof URLPattern === "function" ? new URLPattern({ protocol: "chrome-extension", hostname: chrome.runtime.id, pathname: "/console.html" }) : null;
   const tabs = await chrome.tabs.query({});
   const hit = tabs.find((t) => {
     try {
-      return pat.test(t.url || "");
+      return !!pat && pat.test(t.url || "");
     } catch {
       return false;
     }
@@ -127,11 +127,11 @@ async function openConsoleLogin(opts = {}) {
 }
 async function openConsoleTab(url, opts = {}) {
   const active = opts.active ?? true;
-  const pat = new URLPattern({ protocol: "chrome-extension", hostname: chrome.runtime.id, pathname: "/console.html" });
+  const pat = typeof URLPattern === "function" ? new URLPattern({ protocol: "chrome-extension", hostname: chrome.runtime.id, pathname: "/console.html" }) : null;
   const tabs = await chrome.tabs.query({});
   const hit = tabs.find((t) => {
     try {
-      return pat.test(t.url || "");
+      return !!pat && pat.test(t.url || "");
     } catch {
       return false;
     }
@@ -360,14 +360,15 @@ const maybeRefreshChromeUi = () => {
     if (msg?.type !== "AUTOPILOT_TICK") return;
     // 驱动中的标签页会持续发 TICK: 把它的 tab.id 回写到 AP.tab, 修正 whoami 失败导致的 owner 缺失
     const tickTab = Number(sender?.tab?.id) || 0;
-    if (tickTab > 0 && msg.playing) {
-      void chrome.storage.local.get(AP.tab).then((g) => {
-        if (Number(g?.[AP.tab]) !== tickTab) {
-          return chrome.storage.local.set({ [AP.tab]: tickTab });
-        }
-      }).catch(() => {});
-    }
     void (async () => {
+      const onState = await chrome.storage.local.get(AP.on).catch(() => ({}));
+      if (!onState?.[AP.on]) return;
+      if (tickTab > 0 && msg.playing) {
+        const g = await chrome.storage.local.get(AP.tab).catch(() => ({}));
+        if (Number(g?.[AP.tab]) !== tickTab) {
+          await chrome.storage.local.set({ [AP.tab]: tickTab }).catch(() => {});
+        }
+      }
       const got = await chrome.storage.local.get([TOKENS_KEY, ACTIVE_KEY]).catch(() => ({}));
       const need = await readNeedLogin();
       const ui = authUi({
@@ -394,7 +395,7 @@ const maybeRefreshChromeUi = () => {
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg?.type !== "AUTOPILOT_OPEN" || !msg.url) return;
     if (STORE) return;
-    const fromConsole = String(sender?.url || "").includes("console.html");
+    const fromConsole = String(sender?.url || "").startsWith(chrome.runtime.getURL("/console.html"));
     if (sender?.tab?.id && !fromConsole) {
       void (async () => {
         const got = await chrome.storage.local.get(AP.tab);
@@ -425,6 +426,15 @@ const maybeRefreshChromeUi = () => {
         return;
       }
       const verified = msg.verified === true ? "\uFF08\u5E73\u53F0\u5DF2\u786E\u8BA4 100%\uFF09" : "";
+      if (!next.url) {
+        const restQueue = queue.slice(1);
+        await chrome.storage.local.set({
+          [AP.queue]: restQueue,
+          [AP.status]: `\u961F\u5217\u9879\u7F3A\u5C11\u94FE\u63A5, \u5DF2\u8DF3\u8FC7: ${next.name || ""}`
+        });
+        if (restQueue[0] && restQueue[0].url) await openCourseTab(restQueue[0].url);
+        return;
+      }
       await chrome.storage.local.set({
         [AP.queue]: queue.slice(1),
         [AP.status]: `\u503C\u5B88\u4E2D \xB7 \u4E0B\u4E00\u8BFE: ${next.name || ""}${verified}`

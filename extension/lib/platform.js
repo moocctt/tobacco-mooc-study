@@ -93,6 +93,7 @@ async function login({ username, password, fetchImpl = (u, i) => globalThis.fetc
   });
   const res = await fetchImpl(apiUrl(LOGIN_URL), {
     method: "POST",
+    signal: AbortSignal.timeout(2e4),
     body,
     credentials: "include",
     headers: {
@@ -169,6 +170,7 @@ function pickAvatar(src, depth = 0) {
 async function profileFrom(path, token, fetchImpl) {
   try {
     const res = await fetchImpl(apiUrl(path), {
+      signal: AbortSignal.timeout(2e4),
       credentials: "include",
       headers: {
         "Authorization": `${token.token_type || "Bearer"}__${token.access_token}`,
@@ -247,7 +249,7 @@ class PlatformClient {
       return [res.status, body2];
     };
     let [code, body] = await send();
-    const authError = code === 401 || body && typeof body === "object" && AUTH_CODES.has(body.errorCode);
+    const authError = code === 401 || body && typeof body === "object" && AUTH_CODES.has(Number(body.errorCode));
     if (authError) {
       if (!this.reLogin) throw new AuthError("\u767B\u5F55\u6001\u5DF2\u5931\u6548, \u8BF7\u91CD\u65B0\u767B\u5F55");
       this.token = await this.reLogin();
@@ -628,7 +630,10 @@ class PlatformClient {
       }
       if (prevRem !== null && rem >= prevRem) {
         stuck += 1;
-        if (stuck >= 2) throw new QuotaExhausted("\u5269\u4F59\u65F6\u957F\u672A\u4E0B\u964D \u2014\u2014 \u5F53\u65E5\u5B66\u65F6\u914D\u989D\u5DF2\u6EE1, \u8BF7\u6B21\u65E5\u91CD\u8DD1");
+        if (stuck >= 2) {
+          await this.sleep(5e3);
+        }
+        if (stuck >= 3) throw new QuotaExhausted("\u5269\u4F59\u65F6\u957F\u672A\u4E0B\u964D \u2014\u2014 \u5F53\u65E5\u5B66\u65F6\u914D\u989D\u5DF2\u6EE1, \u8BF7\u6B21\u65E5\u91CD\u8DD1");
       } else {
         stuck = 0;
       }
@@ -644,6 +649,12 @@ class PlatformClient {
         }
         return [false, `\u4E0A\u62A5\u5931\u8D25 HTTP ${code} ${JSON.stringify(body)}`];
       }
+      const errCode = body && body.errorCode !== void 0 && body.errorCode !== null ? Number(body.errorCode) : 0;
+      if (errCode === 40909) {
+        await this.sleep(1e3);
+        continue;
+      }
+      if (errCode) return [false, `\u4E0A\u62A5\u88AB\u62D2 errorCode ${errCode}`];
       submitted += step;
       if (courseId) await this.progressUpdate(courseId);
       if (body && DONE_FINISH.has(body.finishStatus)) return [true, `\u5B8C\u6210, \u5171 ${rounds} \u8F6E / ${submitted}s`];
@@ -805,8 +816,8 @@ class PlatformClient {
       return () => {
       };
     }
-    const url = `${origin.replace(/^http/, "ws")}${WS_PATH}${encodeURIComponent(this.token.access_token)}`;
     const connect = () => {
+      const url = `${origin.replace(/^http/, "ws")}${WS_PATH}${encodeURIComponent(this.token.access_token)}`;
       if (stopped) return;
       try {
         ws = new this.WS(url);

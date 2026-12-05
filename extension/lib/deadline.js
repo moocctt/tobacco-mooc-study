@@ -4,7 +4,8 @@ const DONE = (s) => {
 };
 function dueSoon(rows, { days = 7, now = Date.now() } = {}) {
   const horizon = now + days * 864e5;
-  return rows.filter((r) => r.required === "\u5FC5\u4FEE" && !DONE(r.state) && !!r.endTime && r.endTime > now && r.endTime <= horizon).sort((a, b) => a.endTime - b.endTime);
+  const items = rows.map((r) => ({ ...r, endTime: Number(r.endTime) || 0 }));
+  return items.filter((r) => r.required === "\u5FC5\u4FEE" && !DONE(r.state) && r.endTime > 0 && r.endTime > now && r.endTime <= horizon).sort((a, b) => a.endTime - b.endTime);
 }
 function daysLeftText(endTime, now = Date.now()) {
   const ms = endTime - now;

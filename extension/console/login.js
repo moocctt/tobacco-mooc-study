@@ -21,7 +21,7 @@ function stripOnboard() {
 function onCleanup(fn) { cleanups.push(fn); }
 /** 登录视图关闭沿清理: 隐藏 ≠ 卸载, 二维码轮询等必须显式停掉, 否则每 2s 换码轮询到天荒地老 */
 export function disposeLogin() { runCleanups(); if (pageHost) delete pageHost.dataset.sig; }
-function runCleanups() { for (const fn of cleanups) { try { fn(); } catch { /* 忽略 */ } } cleanups = []; }
+function runCleanups() { for (const fn of cleanups) { try { fn(); } catch { /* 忽略 */ } } cleanups = []; importWatcherStarted = false; }
 
 export function renderLogin(host, s) {
   pageHost = host;
@@ -314,10 +314,11 @@ let importWatcherStarted = false;
 function qrPane(kind, handleDone) {
   let qr = null;      // { png, note }
   let attempt = 0;
+  let gen = 0;        // 轮询代际: 每次刷新 +1, 旧循环自行退出
   const box = el('div', { class: 'qr-box' });
   const note = el('p', { class: 'qr-note' });
   const refreshBtn = el('button', { class: 'qr-refresh', text: '刷新二维码' });
-  refreshBtn.addEventListener('click', () => { qr = null; attempt++; start(); });
+  refreshBtn.addEventListener('click', () => { qr = null; attempt++; gen++; start(); });
 
   const pane = el('div', {}, box, note, refreshBtn);
 
@@ -355,9 +356,12 @@ function qrPane(kind, handleDone) {
   };
 
   async function start() {
+    const myGen = ++gen;
+    void (0);
     render();
     let errStreak = 0;
     for (let cycle = 1; ; cycle++) {          // 不限次数: 过期即换新码, 登录成功/卸载才停
+      if (gen !== myGen) return; // 旧的轮询循环让位新循环
       if (!alive) return;
       let uuid = '';
       let d;

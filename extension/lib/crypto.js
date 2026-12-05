@@ -146,6 +146,7 @@ function decField(b64) {
     out.set(decryptBlock(bytes.subarray(i, i + 16), ROUND_KEYS), i);
   }
   const pad = out[out.length - 1];
+  if (!(pad >= 1 && pad <= 16)) throw new Error("decField: \u975E\u6CD5 PKCS#7 \u586B\u5145");
   return utf8Decode(out.subarray(0, out.length - pad));
 }
 // 只有 401 与这四个平台登录态错误码才代表“凭据被拒”。422 是参数非法、403/429 是风控/限流,

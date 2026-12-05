@@ -356,6 +356,7 @@ function createBrowserApi({
       state.tokens[username] = { ...token, obtainedAt: Date.now(), source: "password" };
       void clearNeedLogin(username);
       state.passwords[username] = password;
+      reLoginFails[username] = 0;
       state.activeKey = username;
       state.accounts = state.accounts.map((a) => ({ ...a, active: a.key === username }));
       client = null;
@@ -396,7 +397,8 @@ function createBrowserApi({
     }
     if (method === "DELETE" && path.startsWith("/api/accounts/")) {
       const key = decodeURIComponent(path.slice("/api/accounts/".length));
-      delete state.tokens[key];
+      dropTokenDeep(key);
+      void dropCred(key);
       delete state.passwords[key];
       state.accounts = state.accounts.filter((a) => a.key !== key);
       if (state.activeKey === key) state.activeKey = state.accounts[0] && state.accounts[0].key || null;

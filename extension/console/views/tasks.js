@@ -218,6 +218,7 @@ function tasksMineView(s) {
   const select = el('select', { class: 'tool-select', 'aria-label': '任务类型' });
   for (const t of types) select.append(el('option', { value: t, text: t === 'all' ? '全部类型' : t }));
   select.value = filters.type;
+  if (select.value !== filters.type) filters = { ...filters, type: 'all' }; // 选项集合变化时重置残留筛选
   select.addEventListener('change', () => { filters = { ...filters, type: select.value }; page = 1; updateMineResults(root, getState()); });
 
   const qInput = el('input', { type: 'search', placeholder: '搜索课程名称…', class: 'tool-input', value: filters.q });

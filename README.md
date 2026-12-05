@@ -8,7 +8,7 @@
   <a href="https://chromewebstore.google.com/detail/%E7%83%9F%E8%8D%89%E7%BD%91%E7%BB%9C%E5%AD%A6%E9%99%A2%E5%AD%A6%E4%B9%A0%E5%8A%A9%E6%89%8B/mpaogiihgbgjjednnjimmpobijpoilbc"><img src="https://img.shields.io/chrome-web-store/v/mpaogiihgbgjjednnjimmpobijpoilbc?label=%E7%89%88%E6%9C%AC&logo=googlechrome&logoColor=white" alt="商店版本"></a>
   <a href="https://chromewebstore.google.com/detail/%E7%83%9F%E8%8D%89%E7%BD%91%E7%BB%9C%E5%AD%A6%E9%99%A2%E5%AD%A6%E4%B9%A0%E5%8A%A9%E6%89%8B/mpaogiihgbgjjednnjimmpobijpoilbc"><img src="https://img.shields.io/chrome-web-store/users/mpaogiihgbgjjednnjimmpobijpoilbc?label=%E7%94%A8%E6%88%B7" alt="商店用户数"></a>
   <a href="https://chromewebstore.google.com/detail/%E7%83%9F%E8%8D%89%E7%BD%91%E7%BB%9C%E5%AD%A6%E9%99%A2%E5%AD%A6%E4%B9%A0%E5%8A%A9%E6%89%8B/mpaogiihgbgjjednnjimmpobijpoilbc"><img src="https://img.shields.io/chrome-web-store/rating/mpaogiihgbgjjednnjimmpobijpoilbc?label=%E8%AF%84%E5%88%86" alt="商店评分"></a>
-  <img src="https://img.shields.io/github/actions/workflow/status/gandli/tobacco-mooc-study/ci.yml?branch=ext&label=CI" alt="CI 状态">
+  <img src="https://img.shields.io/github/actions/workflow/status/moocctt/tobacco-mooc-study/ci.yml?branch=extension&label=CI" alt="CI 状态">
   <img src="https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-%E5%8F%AA%E7%95%99%E6%9C%AC%E6%9C%BA-1F6F4A" alt="数据只留本机">
 </p>
 

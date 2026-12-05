@@ -41,7 +41,7 @@ export function renderSettings(host, s) {
 
 /* ── 账号管理 ──────────────────────────────────────────── */
 function renderAccounts(host, s) {
-  const sig = JSON.stringify(s.accounts);
+  const sig = JSON.stringify([s.accounts, s.needLogin || null]); // 登录墙/令牌状态变化也要刷新
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   const grid = el('div', { class: 'acc-grid' });
@@ -246,10 +246,13 @@ function syncCard() {
 
 /* 工作档位（今日学习额度）编辑: 输入框只建一次, 重渲染时复用同一节点（不丢未保存值） */
 let capacityEl = null;
+let capacitySig = null;
 
 function capacityForm() {
-  if (capacityEl) return capacityEl;
   const prof = getProfile();
+  const profSig = JSON.stringify([prof.weekday_hours, prof.weekend_hours]);
+  if (capacityEl && capacitySig === profSig) return capacityEl;
+  capacitySig = profSig;
   const wd = el('input', { type: 'number', min: 0, step: 0.5, value: String(prof.weekday_hours ?? 2) });
   const we = el('input', { type: 'number', min: 0, step: 0.5, value: String(prof.weekend_hours ?? 4) });
   capacityEl = el('div', { class: 'capacity-form' },
@@ -258,7 +261,7 @@ function capacityForm() {
     button('default', {
       onclick: () => {
         const wdv = Number(wd.value); const wev = Number(we.value);
-        if (!Number.isFinite(wdv) || !Number.isFinite(wev) || wdv < 0 || wev < 0) { toast('学习额度需为非负数字', 'err'); return; }
+        if (!wd.value.trim() || !we.value.trim() || !Number.isFinite(wdv) || !Number.isFinite(wev) || wdv < 0 || wev < 0) { toast('学习额度需为非负数字（不能留空）', 'err'); return; }
         setProfile({ weekday_hours: wdv, weekend_hours: wev });
         toast('学习额度已保存', 'ok');
       },

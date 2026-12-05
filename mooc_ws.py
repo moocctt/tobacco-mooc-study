@@ -135,7 +135,12 @@ class WSClient:
     def recv_text(self, timeout=None):
         if timeout is not None:
             self.sock.settimeout(timeout)
-        op, data = self.recv()
+        try:
+            op, data = self.recv()
+        except socket.timeout:
+            # 半帧残留会让后续帧解析错位: 超时即弃连接, 交由上层重连（审计 中5）
+            self.buf = b""
+            raise WSClosed("收帧超时")
         return data.decode("utf-8", "replace")
 
     def close(self):

@@ -77,8 +77,10 @@ def _load():
 
 def _save(tok):
     tok["login_time"] = time.time()
-    with open(_token_file(), "w", encoding="utf-8") as f:
+    tmp = f"{_token_file()}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(tok, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, _token_file())
 
 
 def token_expired(tok):

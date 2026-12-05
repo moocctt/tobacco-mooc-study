@@ -160,7 +160,8 @@ def test_hours_self_returns_body(monkeypatch):
     b._req = lambda *a, **k: (200, {"hourSelf": 1})
     assert b.hours_self() == {"hourSelf": 1}
     b._req = lambda *a, **k: (200, None)
-    assert b.hours_self() == {}
+    with pytest.raises(RuntimeError):
+        b.hours_self()   # 非账本响应不再按 0 处理（审计 中7: 误报已达标）
 
 
 def test_resolve_course_variants(monkeypatch):

@@ -139,7 +139,14 @@ def _say_via(app, log_id="#log"):
     """把 StudyBot 的输出桥接到 TUI 日志面板 (线程安全)。"""
     def say(*a, **k):
         text = " ".join(str(x) for x in a)
-        app.call_from_thread(app.query_one(log_id, RichLog).write, _styled(text))
+        def _write():
+            # 查询与写入必须都在 UI 线程回调体里完成: App 退出/组件树重建时
+            # query_one 会抛 NoMatches, 在 worker 线程里抛出去会被当成任务异常
+            try:
+                app.query_one(log_id, RichLog).write(_styled(text))
+            except Exception:
+                pass
+        app.call_from_thread(_write)
     return say
 
 
@@ -291,7 +298,6 @@ class QRScreen(ModalScreen[None]):
                 title_text = "二维码超出终端尺寸"
                 title.update(title_text)
                 self.last_title = title_text
-                title.update("APP 扫码" if kind == "app" else "微信扫码")
             else:
                 art = ""
                 title_text = "扫码登录 · 正在取码…"
@@ -357,38 +363,6 @@ class SectionScreen(Screen):
             self.query_one("#sec-log", RichLog).write(_styled(text))
         except Exception:
             pass
-
-    def on_button_pressed(self, event) -> None:
-        """按钮栏点击（鼠标/触摸）→ 走与快捷键相同的 action。"""
-        if not isinstance(self, StudyTUI):
-            return
-        if getattr(self, "busy", False) and event.button.id not in ("btn-quit",):
-            self.log_write("[TUI] 正在运行任务，稍候再点")
-            return
-        action = next((a for bid, _l, a, _w in self.TOOLBAR
-                       if bid == event.button.id), None)
-        if action:
-            getattr(self, f"action_{action}")()
-
-    def _sync_toolbar(self) -> None:
-        """窄屏（手机）只留前 6 个按钮，其余按宽度显示。"""
-        width = self.size.width
-        narrow = width < 60                 # 手机上用单字标签，7 个按钮也放得下
-        for bid, label, _action, need in self.TOOLBAR:
-            try:
-                btn = self.query_one(f"#{bid}", Button)
-            except Exception:
-                continue
-            btn.display = width >= need
-            btn.label = self.TOOLBAR_SHORT.get(bid, label[:1]) if narrow else label
-
-    def on_resize(self, event) -> None:
-        """终端尺寸变化 → 重算名称列宽并重绘 (数据已在内存, 无网络请求)。"""
-        if not isinstance(self, StudyTUI):
-            return          # 子屏幕(如小节详情)冒泡触发时 self 不是主界面
-        self._sync_toolbar()
-        if self._view_rows and not self.busy:
-            self._refill()
 
     def on_mount(self) -> None:
         # 先把进屏前的历史日志补上，避免详情页日志一片空白
@@ -773,9 +747,12 @@ class StudyTUI(App):
                                  user=self._display_user()))
 
     def _ensure_bot(self):
-        if self.bot is None:
-            self.bot = StudyBot(verbose=True, dry_run=self.dry_run,
-                                ws=False, mode=self.mode, say=_say_via(self))
+        if not hasattr(self, "_bot_lock"):
+            self._bot_lock = threading.Lock()
+        with self._bot_lock:
+            if self.bot is None:
+                self.bot = StudyBot(verbose=True, dry_run=self.dry_run,
+                                    ws=False, mode=self.mode, say=_say_via(self))
         return self.bot
 
     def _run_op(self, fn, label):
@@ -852,6 +829,10 @@ class StudyTUI(App):
                 self.workers.cancel_group(self, "ops")
             except Exception:
                 pass
+        try:
+            self.workers.cancel_group(self, "default")   # QR 扫码 worker 在默认组, 也要停
+        except Exception:
+            pass
         self.exit()
 
     def on_unmount(self) -> None:
@@ -954,7 +935,7 @@ class StudyTUI(App):
             except (Exception, SystemExit) as e:
                 self.call_from_thread(self.log_write, f"[记录] 读取失败 {type(e).__name__}: {e}")
 
-        self.run_worker(work, thread=True, name="logs", group="io")
+        self.run_worker(work, thread=True, name="logs", group="io", exclusive=True)
 
     def _show_logs(self, rows) -> None:
         import datetime as _dt
@@ -972,13 +953,24 @@ class StudyTUI(App):
         """今日额度：min(工作档位容量 − 今日已学, 学时缺口)，与 CLI --today 同源。"""
         if self.busy or self._typing():
             return
-        try:
+        cap, prof = _today_capacity()
+
+        def runner():
+            # hours_self 是同步 HTTP, 在 UI 线程里调会冻住整个界面 → 挪到 worker（同 set_hours）
             got = need = 0.0
-            if self.bot is not None:
-                info = self.bot.hours_self()
-                got = float(info.get("hourSelf") or 0)
-                need = float(info.get("requireCourseHour") or 0)
-            cap, prof = _today_capacity()
+            try:
+                if self.bot is not None:
+                    info = self.bot.hours_self()
+                    got = float(info.get("hourSelf") or 0)
+                    need = float(info.get("requireCourseHour") or 0)
+            except (Exception, SystemExit) as e:
+                self.call_from_thread(self.log_write, f"[今日] 学时读取失败 {e}")
+            self.call_from_thread(self._today_apply, got, need, cap, prof)
+
+        self.run_worker(runner, thread=True, name="today", group="hours")
+
+    def _today_apply(self, got, need, cap, prof) -> None:
+        try:
             used = today_used(got if got else None)
             if self.bot is None:
                 # 未登录读不到学时缺口口径, 只按档位容量给本日剩余额度
@@ -1021,17 +1013,6 @@ class StudyTUI(App):
                         timeout=3)
             self.log_write(f"[TUI] 筛选: {self.filter_key or '(全部)'}")
             self._refill()
-            return
-        if self.input_mode == "qr":
-            self.input_mode = "hours"
-            event.input.remove_class("visible")      # 收起输入框，别把后续回车当成学时
-            kind = (event.value or "app").strip().lower() or "app"
-            if kind not in ("app", "wechat"):
-                kind = "app"
-            self.busy = True                         # 扫码期间不学习、不切账号
-            self.sub_title = "扫码登录中…"
-            self.log_write(f"[扫码] 取码中（{kind}）…")
-            self.run_worker(lambda: self._qr_flow(kind), thread=True, name="qr")
             return
         if self.input_mode == "add":
             ok = self._add_step_advance(event.value or "")
@@ -1138,6 +1119,8 @@ class StudyTUI(App):
             inp.password = True
             inp.placeholder = "[2/2] 登录密码 (输入不回显)"
         else:
+            if not value:
+                return False
             path = env_add_account(self._add_username, value)
             inp.password = False
             self.input_mode = "hours"

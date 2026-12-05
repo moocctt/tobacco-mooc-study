@@ -232,7 +232,7 @@ def render_ics(tasks, today=None, alarm_days=3, mask_titles=True):
         ms = t.get("endTime") or 0
         if not ms:
             continue
-        dl = dt.date.fromtimestamp(ms / 1000)
+        dl = dt.datetime.fromtimestamp(ms / 1000, tz=dt.timezone(dt.timedelta(hours=8))).date()
         if dl < today:
             continue                       # 已过期的截止日不再提醒
         n += 1
@@ -260,9 +260,10 @@ class Heartbeat(threading.Thread):
     客户端确实在播放课件, 避免 otherClientStudy / 掉线判定。
     """
 
-    def __init__(self, token, interval=10, verbose=True):
+    def __init__(self, token, interval=10, verbose=True, token_fn=None):
         super().__init__(daemon=True)
         self.token = token
+        self.token_fn = token_fn   # 每次重连前取最新令牌（重登后旧 token 已失效）
         self.interval = interval
         self.verbose = verbose
         self.stop_flag = threading.Event()
@@ -273,7 +274,8 @@ class Heartbeat(threading.Thread):
         while not self.stop_flag.is_set():
             ws = None
             try:
-                ws = WSClient(WS_URL + self.token)
+                tok = self.token_fn() if self.token_fn else self.token
+                ws = WSClient(WS_URL + tok)
                 if self.verbose:
                     print("[心跳] WebSocket 已连接")
                 ws.send("PING")
@@ -342,7 +344,8 @@ class StudyBot:
         self._media_cache = {}
         self.hb = None
         if ws and not dry_run:
-            self.hb = Heartbeat(self.token["access_token"], verbose=verbose)
+            self.hb = Heartbeat(self.token["access_token"], verbose=verbose,
+                                token_fn=lambda: self.token["access_token"])
             self.hb.start()
 
     # ------------------------------------------------------------ 基础请求
@@ -615,11 +618,12 @@ class StudyBot:
             if rem is None:
                 rem = 0
             if rem <= 0:
-                # 时长已耗尽：本轮已上报过 → 学完了，只是完成态还没落库（待平台汇总）
-                if submitted or sec.get("studied"):
+                # 本轮推进过 → 学完了，只是完成态还没落库（待平台汇总）
+                if submitted:
                     stats["submitted"] = submitted
                     return True, f"学习时长已用完（待平台汇总，共 {submitted}s）"
-                break
+                # rem=0 且本轮未推进: 空轮询等待只会误导（审计 高2）—— 显式交回上层
+                return False, "时长已耗尽且本轮无推进（配额满或历史遗留）——请次日重跑或换下一节"
 
             # 配额熔断: 平台单日累计学时上限(24h)耗尽后, 上报仍返回 200
             # 但 remainingTime 不再下降。连续 2 轮无进展即终止, 避免空转。
@@ -651,7 +655,7 @@ class StudyBot:
                 code, body = (self._commit_video_enc(log_id, step, loc, total) if library
                               else self._commit_video(log_id, step, loc, total))
             else:
-                code, body = (self._commit_doc_enc(log_id, loc, session_uuid) if library
+                code, body = (self._commit_doc_enc(log_id, loc) if library
                               else self._commit_doc(log_id, loc))
 
             if code != 200:
@@ -750,8 +754,12 @@ class StudyBot:
                     good = self.settle_nested(course_id, s["resource_id"], s["section_id"],
                                               confirm=self.nest_confirm)
                 else:
+                    st: dict = {}
                     good, _ = self.fake_section(s, depth=depth, parent_course_id=course_id,
-                                                course_id=course_id, library=library)
+                                                course_id=course_id, library=library,
+                                                budget=None if budget is None else max(0.0, budget - used_sec),
+                                                stats=st)
+                    used_sec += float(st.get("submitted") or st.get("sent") or 0)
                 self.say(f"         {'✅' if good else '⏳'} {s['name'][:30]}")
             try:
                 secs2 = snapshot()
@@ -886,7 +894,9 @@ class StudyBot:
     def hours_self(self):
         """网络自学/集中培训学时账本 (hourSelf / hourTrain / requireClassHour)。"""
         _, body = self._req("GET", API_DETAIL_HOUR)
-        return body or {}
+        if not isinstance(body, dict) or "hourSelf" not in body:
+            raise RuntimeError("学时账本读取失败（鉴权或接口异常）——不按 0 处理, 避免误报已达标（审计 中7）")
+        return body
 
     def course_logs(self, business_type: int = 0, days: int = 7) -> list[dict]:
         """学习记录：最近 N 天的课程/专题访问（beginTime/lastAccessTime/累计时长）。"""
@@ -1129,6 +1139,7 @@ class StudyBot:
         (注意 requireClassHour=90 是另一口径, 不是网络自学的线)。
         target='auto' 时自动补齐 requireCourseHour - hourSelf 的差额。
         """
+        saved_wait, self.wait_sync = self.wait_sync, 0   # 批量跑共享复核预算, 不逐课空等（审计 中3）
         info = self.hours_self()
         base = float(info.get("hourSelf") or 0)
         req = float(info.get("requireCourseHour") or 0)
@@ -1150,6 +1161,7 @@ class StudyBot:
         flat = 0  # 连续两门课学时无增长 → 疑似配额/口径问题, 停
         budget = target * 3600.0        # 本次额度（秒）: 到点停在半节, 不是整门跑完才查
         local_sec = 0.0                 # 本地已提交秒数（平台口径滞后, 先用它熔断）
+        last_known = None               # 最后一次读到的平台学时（收尾兜底用）
         if not self.dry_run:
             # 先按学习前读数建当日基准: 否则中途退出/异常时不落账,
             # 同日重跑 --today 会把已学过的量再给一遍
@@ -1180,6 +1192,7 @@ class StudyBot:
                     break
                 info = self.hours_self()
                 gained = float(info.get("hourSelf") or 0) - base
+                last_known = float(info.get("hourSelf") or 0)
                 self.say(f"[学时] 已累计 本地 {local_sec / 3600:.2f}h"
                       f" / 平台 +{gained:.2f}/{target} 学时")
                 if gained >= target:
@@ -1191,11 +1204,16 @@ class StudyBot:
                           "大概率当日配额已满或学时入账有延迟, 停止")
                     return
         finally:
-            # 无论走完、达标提前退还是异常中断, 都按最新读数落账一次
+            # 无论走完、达标提前退还是异常中断, 都按最新读数落账一次;
+            # 收尾读数失败用最后已知读数兜底, KeyboardInterrupt 也不穿透（审计 中8）
             if not self.dry_run:
                 try:
-                    record_today_hours(float(self.hours_self().get("hourSelf") or 0),
-                                       session_base=base)
+                    hour_now = float(self.hours_self().get("hourSelf") or 0)
+                except Exception as e:
+                    self.say(f"[今日] 收尾读数失败（{type(e).__name__}: {e}）, 用最后已知读数落账")
+                    hour_now = float(last_known or 0)
+                try:
+                    record_today_hours(hour_now, session_base=base)
                 except Exception as e:
                     self.say(f"[今日] 落账失败（{type(e).__name__}: {e}）, 不影响已上报时长")
         self.say(f"[学时] 未完成任务全部刷完, 累计 +{gained:.2f}/{target} 学时"

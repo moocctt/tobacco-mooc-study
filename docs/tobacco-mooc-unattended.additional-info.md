@@ -35,6 +35,10 @@
 1. 浏览器打开官网 <https://scriptcat.org/>；
 2. 首页点「下载」→ 按提示安装（支持 Chrome / Edge / Firefox）；
 3. 装完浏览器右上角出现脚本猫图标——扩展就绪。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-scriptcat-home.png" width="480" alt="脚本猫官网：首页有「添加到 Chrome 浏览器」按钮与脚本搜索">
+</p>
+
 
 脚本猫官网和脚本商店国内可直连，**全程无需代理**。
 <p>
@@ -50,13 +54,21 @@
 
 1. **换 Edge 商店装篡改猴**：打开 <https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd>（微软商店国内直连）；
 2. **开代理**再访问谷歌商店；
-3. **离线 crx 安装**：从篡改猴官方 GitHub Releases <https://github.com/Tampermonkey/tampermonkey/releases> 下载 crx，Chrome 打开 `chrome://extensions` → 开「开发者模式」→ 拖入 crx。**只从官方渠道下载**；
+3. **离线 crx 安装**：从篡改猴官方 GitHub Releases <https://github.com/Tampermonkey/tampermonkey/releases> 下载 crx，Chrome 打开 `chrome://extensions` → 开「开发者模式」→ 拖入 crx。**只从官方渠道下载**。也可以在篡改猴官网 <https://www.tampermonkey.net/> 按浏览器下载。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-tampermonkey-site.png" width="480" alt="篡改猴官网下载页：按浏览器提供下载入口">
+</p>
+
 4. **Firefox 用户**：<https://addons.mozilla.org/firefox/addon/tampermonkey/>。
 
 ### 方案 C：暴力猴 Violentmonkey
 
 1. Firefox：<https://addons.mozilla.org/firefox/addon/violentmonkey/>；
 2. Chrome/Edge：官方 GitHub Releases <https://github.com/violentmonkey/violentmonkey/releases> 下载 crx 拖入，或 Edge 商店搜索安装。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-violentmonkey-releases.png" width="480" alt="暴力猴官方 GitHub Releases 页面">
+</p>
+
 
 ## 第二步：给扩展「允许运行用户脚本」的权限
 
@@ -94,6 +106,10 @@ Edge 和 Firefox 一般无需此步。
 1. 打开源码：<https://github.com/moocctt/tobacco-mooc-study/raw/refs/heads/main/userscript/tobacco-mooc-unattended.user.js>；
 2. 扩展图标 →「添加新脚本」/「新建脚本」；
 3. 清空模板 → 粘贴源码 → `Ctrl+S` 保存。
+<p>
+  <img src="https://raw.githubusercontent.com/moocctt/tobacco-mooc-study/main/assets/shots/guide-greasyfork-code-unattended.png" width="480" alt="GreasyFork 代码页：带行号的脚本源码，可全选复制">
+</p>
+
 
 > 第一行 `// ==UserScript==` 不能漏——缺了扩展不认，且不报错。
 

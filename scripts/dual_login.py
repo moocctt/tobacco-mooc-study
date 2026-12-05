@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """双通道登录：同时在对话里给出「微信扫码」和「APP 扫码」两张二维码。
 
 与 flow_test.py 单通道的区别：
@@ -27,6 +26,8 @@ import json
 import sys
 import time
 from pathlib import Path
+
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mooc_api import MoocAuth  # noqa: E402
@@ -57,7 +58,7 @@ def _token_view(token_obj, full: bool):
 TRANSIENT_ERRORS = ("90101",)
 
 
-def _is_transient(detail) -> bool:
+def _is_transient(detail: dict | None) -> bool:
     """换票失败只是瞬时故障吗？
 
     90101（会话/key 未登记好）、900001（服务端 5xx 类）以及网络异常都不该把
@@ -70,8 +71,10 @@ def _is_transient(detail) -> bool:
     status = detail.get("http_status")
     if isinstance(status, int) and status >= 500:
         return True
-    body = detail.get("body") if isinstance(detail.get("body"), dict) else {}
-    code = str(body.get("errorCode") or body.get("code") or "")
+    body = detail.get("body")
+    code = ""
+    if isinstance(body, dict):
+        code = str(body.get("errorCode") or body.get("code") or "")
     return code in TRANSIENT_ERRORS
 
 

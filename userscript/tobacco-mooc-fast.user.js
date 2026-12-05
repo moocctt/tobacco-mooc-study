@@ -467,6 +467,7 @@
       const initialStudied = Number(sec.studied) || 0;
       const secT0 = Date.now();
       let total = null, submitted = 0, conflicts = 0, reports = 0;
+      let terminalFlushed = false;
       let lastRem = null, lastStudied = initialStudied, stagnantReports = 0;
       const DIAG_SAMPLE_EVERY = 3, DIAG_STALL_REPORTS = 9;
       const HARD_ROUND_CAP = Number(config2.roundHardCap) > 0 ? Number(config2.roundHardCap) : 5000;
@@ -486,6 +487,19 @@
         if (sp.rem.kind === "invalid") return [false, `remainingTime \u5F02\u5E38: ${String(sp.rem.value)}`];
         const rem = sp.rem.value;
         if (rem <= 0) {
+          // 学时已满但可能缺 flush 终报：旧版本刷满、或上一轮中断后重跑都会走到这里。
+          // 不补发的话小节永远 fin=1，且核验会误报「未入账」中止整批（retro regression: flush-terminal.test.js）
+          const full = Math.trunc(Number(sec.studied) || 0);
+          if (MEDIA.has(sec.type) && logId && !terminalFlushed && full > 0) {
+            terminalFlushed = true;
+            try {
+              await api2.req("POST", API.VIDEO, { data: { encrypt: "false", logId, studyTime: 0, lessonLocation: full, resourceTotalTime: full, flush: "true" } });
+              log("[终报] 学时已满但缺 flush 终报, 已补发结算请求");
+            } catch (e) {
+              if (e && e.auth) throw e;
+              log(`[终报] 补发失败: ${e.message}`);
+            }
+          }
           if (submitted || sec.studied) {
             const v = await verifyStudyCredited(sec, courseId, initialStudied, submitted, total);
             if (!v.ok) throw new StudyNotCredited(v.reason, v.snap);
@@ -513,6 +527,7 @@
         if (rep.status === "quota") throw new QuotaExhausted(rep.reason);
         if (rep.status !== "ok") return [false, rep.reason];
         conflicts = 0;
+        if (isFinal) terminalFlushed = true;
         submitted += step;
         state2.submitted = submitted;
         setSectionProgress(submitted, total, secT0, depth);
@@ -1359,12 +1374,14 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     if (!hunter.getToken() || isAuthPage(location.hash)) return;
     const verifier = createApi({ hunter, log: () => {
     } });
+    // 只清掉校验时用的那枚令牌：校验期间 hook 可能已捕获新令牌，不能误清
+    const checked = hunter.getToken();
     try {
       await verifier.req("GET", API.TASKS);
       // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录
       panel.log("登录态可用（已能获取学习任务）");
     } catch (e) {
-      if (e && e.auth) {
+      if (e && e.auth && hunter.getToken() === checked) {
         hunter.clearToken("登录态不可用（获取学习任务失败），请在页面重新登录");
         panel.ui();
       }

@@ -1500,12 +1500,14 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     if (!hunter.getToken() || isAuthPage(location.hash)) return;
     const verifier = createApi({ hunter, log: () => {
     } });
+    // 只清掉校验时用的那枚令牌：校验期间 hook 可能已捕获新令牌，不能误清
+    const checked = hunter.getToken();
     try {
       await verifier.req("GET", API.TASKS);
       // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录
       panel.log("登录态可用（已能获取学习任务）");
     } catch (e) {
-      if (e && e.auth) {
+      if (e && e.auth && hunter.getToken() === checked) {
         hunter.clearToken("登录态不可用（获取学习任务失败），请在页面重新登录");
         panel.ui();
       }

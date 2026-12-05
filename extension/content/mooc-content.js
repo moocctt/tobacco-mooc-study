@@ -423,6 +423,7 @@
     });
   };
   var ensurePlay = async (video) => {
+    if (video && !video.paused) return "playing";
     const ctl = document.querySelector(".vjs-play-control");
     if (ctl && visible(ctl)) {
       ctl.click();
@@ -459,6 +460,7 @@
   var forceQuality = false;
   var wasOn = false;
   var subjReloadAt = 0;
+  var lastSubjHash = "";
   var bounceBackAt = 0;
   var ssGet = (key) => {
     try {
@@ -500,6 +502,7 @@
   };
   var resetTick = () => {
     lastCur = -1;
+    playingIdx = -1;
     movedAt = 0;
     endAt = 0;
     ackAt = 0;
@@ -565,15 +568,18 @@
       setStatus("\u6587\u6863\u5C0F\u8282: \u8DF3\u5230\u6700\u540E\u4E00\u9875");
     }
     if (ssGet(`docFail:${id}`) > DOC_MAX_TRIES) {
-      const rid = ssGetS("pendingRid");
-      if (rid) ssSet(`docSkip:${rid}`, 1);
+      ssSet(`docSkip:${id}`, 1);
       await leaveDoc("\u6587\u6863\u591A\u6B21\u8BFB\u5230\u5E95\u4ECD\u672A\u8BB0\u8D26, \u8DF3\u8FC7\u672C\u5C0F\u8282");
       return;
     }
     const host = scrollHost();
     if (!host) {
-      if (Date.now() - DOC_STATE.startedAt > 2e4) await leaveDoc("\u6587\u6863\u6CA1\u6709\u53EF\u6EDA\u52A8\u5185\u5BB9");
-      else setStatus("\u6587\u6863\u52A0\u8F7D\u4E2D");
+      if (Date.now() - DOC_STATE.startedAt > 2e4) {
+        ssSet(`docFail:${id}`, ssGet(`docFail:${id}`) + 1);
+        await leaveDoc("\u6587\u6863\u6CA1\u6709\u53EF\u6EDA\u52A8\u5185\u5BB9");
+      } else {
+        setStatus("\u6587\u6863\u52A0\u8F7D\u4E2D");
+      }
       return;
     }
     const fireScroll = () => {
@@ -622,7 +628,11 @@
     } catch {
     }
   };
+  var driving = false;
   var driveOnce = async () => {
+    if (driving) return;
+    driving = true;
+    try {
     const api = globalThis.browser || globalThis.chrome;
     const got = await api?.storage?.local?.get?.([AP.on, AP.at, AP.tab, AP.account, "mooc.storeBuild"]);
     // 商店版构建会在 SW 启动时写入标记: 内容脚本驱动是能力层门控, 不能只靠 UI 藏入口
@@ -740,6 +750,10 @@
           } catch {
           }
           return;
+        }
+        if (lastSubjHash !== location.hash) {
+          lastSubjHash = location.hash;
+          subjReloadAt = 0;
         }
         if (!subjReloadAt) subjReloadAt = Date.now();
         if (Date.now() - subjReloadAt > 25e3 && ssGet("subjReloads") < 6) {
@@ -880,6 +894,9 @@
       return;
     }
     await finishCourse(courseId, acked ? "\u5168\u90E8\u5C0F\u8282\u5DF2\u770B\u5B8C" : "\u672B\u8282\u5DF2\u64AD\u5B8C\u4ECD\u672A\u89C1\u5E73\u53F0\u8BB0\u8D26");
+    } finally {
+      driving = false;
+    }
   };
   var finishCourse = async (courseId, why) => {
     const api = globalThis.browser || globalThis.chrome;

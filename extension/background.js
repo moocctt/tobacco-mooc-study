@@ -410,6 +410,10 @@ const maybeRefreshChromeUi = () => {
     if (msg?.type !== "AUTOPILOT_COURSE_DONE") return;
     if (STORE) return;
     void (async () => {
+      const doneSeen = globalThis.__apDoneSeen = globalThis.__apDoneSeen || {};
+      const cid = String(msg.courseId || "");
+      if (cid && doneSeen[cid] && Date.now() - doneSeen[cid] < 15e3) return;
+      if (cid) doneSeen[cid] = Date.now();
       const got0 = await chrome.storage.local.get(AP.tab);
       const apTab = Number(got0?.[AP.tab]) || 0;
       if (apTab && sender?.tab?.id && Number(sender.tab.id) !== apTab) return;

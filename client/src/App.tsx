@@ -1,4 +1,4 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Layout, Menu, Space, Spin, Tag, App as AntApp } from 'antd';
@@ -25,6 +25,7 @@ function useMe() {
 function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
+  const { pathname } = useLocation();
   const [soundOn, setSoundOn] = useState(!isMuted());
   // 预热 AudioContext：任意首次点击后即可在非手势回调里发声
   useEffect(() => {
@@ -36,11 +37,13 @@ function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
     const next = !soundOn;
     setMuted(!next);
     setSoundOn(next);
+    // 重新开启时立即预热：首次手势可能发生在静音期（once 预热已消耗），此处点击即手势
+    if (next) warmup();
   };
   const logout = async () => {
-    await api.post('/api/auth/logout');
-    await qc.invalidateQueries();
-    message.success('已退出');
+    try { await api.post('/api/auth/logout'); }
+    catch { /* 会话已过期时服务端返回 401：等效于已退出，不提示失败 */ }
+    finally { await qc.invalidateQueries(); message.success('已退出'); }
   };
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -51,7 +54,7 @@ function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
         </div>
         <Menu
           mode="inline"
-          selectedKeys={[location.pathname]}
+          selectedKeys={[pathname]}
           items={[
             { key: '/', icon: <DashboardOutlined />, label: <NavLink to="/">总览</NavLink> },
             { key: '/tasks', icon: <PlayCircleOutlined />, label: <NavLink to="/tasks">任务 · 引擎</NavLink> },
@@ -72,7 +75,7 @@ function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
               aria-label={soundOn ? '关闭音效' : '开启音效'}
             />
             <Tag color="green">{me.username}</Tag>
-            <Button icon={<LogoutOutlined />} onClick={() => logout().catch(() => message.error('退出失败'))}>退出</Button>
+            <Button icon={<LogoutOutlined />} onClick={() => logout()}>退出</Button>
           </Space>
         </Header>
         <Content className="page-content" style={{ maxWidth: 1200, width: '100%', margin: '0 auto' }}>{children}</Content>

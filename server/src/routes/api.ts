@@ -145,12 +145,12 @@ apiRouter.get('/ics', async (req, res) => {
       for (const s of sched) {
         if (!s.start) continue;
         const end = s.end && s.end > s.start ? new Date(s.end) : undefined;
-        out.push({ uid: `${s.id}@mooc-auto-study`, summary: `【${s.kind}】${s.name}`, start: new Date(s.start), end });
+        out.push({ uid: `${String(s.id).replace(/[^\w:-]/g, '_')}@mooc-auto-study`, summary: `【${s.kind}】${s.name}`, start: new Date(s.start), end });
       }
       for (const x of rows.due) {
         const end = new Date(x.endTime as number);
         out.push({
-          uid: `due:${x.bid}@mooc-auto-study`,
+          uid: `due:${String(x.bid).replace(/[^\w:-]/g, '_')}@mooc-auto-study`,
           summary: `【必修截止】${x.name}（${x.kind}）`,
           start: end,
           alarmDays: 3,
@@ -235,7 +235,8 @@ apiRouter.get('/engine/status', (req, res) => { res.json(runStatus(req.user!.id)
 
 /** 引擎运行历史（最近 N 次） */
 apiRouter.get('/engine/runs', async (req, res) => {
-  const limit = Math.min(20, Math.max(1, Number(req.query.limit ?? 5)));
+  const rawLimit = Number(req.query.limit ?? 5);
+  const limit = Math.min(20, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 5));
   try {
     const rows = await prisma.engineRun.findMany({
       where: { userId: req.user!.id, endedAt: { not: null } },

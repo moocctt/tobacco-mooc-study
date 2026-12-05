@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Col, Form, Input, Modal, Progress, Row, Skeleton, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Form, Input, Modal, Popconfirm, Progress, Row, Skeleton, Spin, Table, Tag, Typography } from 'antd';
 import { api, type DueRow, type Heatmap, type HistoryDay, type Hours, type PlatformBound, ApiError } from '../lib/api';
 import type { ColumnsType } from 'antd/es/table';
 
@@ -44,8 +44,8 @@ function Heat({ data }: { data: Heatmap }) {
           <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             {week.map((c) => (
               <div key={c.day} role="button" tabIndex={0}
-                onClick={() => setDay(c.day)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setDay(c.day); }}
+                onClick={() => { if (!c.future) setDay(c.day); }}
+                onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !c.future) setDay(c.day); }}
                 className="heat-cell"
                 title={`${c.day} · ${c.hours.toFixed(2)} 学时，点击看明细`}
                 style={{ background: lvColor[c.level] ?? lvColor[0], cursor: 'pointer' }} />
@@ -66,6 +66,7 @@ function Heat({ data }: { data: Heatmap }) {
         width={520}
       >
         {hist.isPending && <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>}
+        {hist.isError && <Alert type="warning" showIcon message={(hist.error as Error).message} />}
         {hist.data && hist.data.items.length === 0 && <Typography.Text type="secondary">这一天没有学习记录</Typography.Text>}
         {hist.data && hist.data.items.length > 0 && (
           <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', maxHeight: 420, overflowY: 'auto' }}>
@@ -96,14 +97,20 @@ function PlatformBind() {
     onSuccess: () => { void qc.invalidateQueries(); message.success('平台账号已绑定并验证通过'); },
     onError: (e: Error) => message.error(e.message),
   });
+  const unbind = useMutation({
+    mutationFn: () => api.del('/api/auth/platform'),
+    onSuccess: () => { void qc.invalidateQueries(); message.success('已解绑平台账号'); },
+    onError: (e: Error) => message.error(e.message),
+  });
   if (boundPending) return <Card size="small"><Skeleton active title={false} paragraph={{ rows: 1 }} /></Card>;
   if (bound) {
     return <Alert type="success" showIcon
       message={`平台账号已绑定：${bound.username}（${bound.company}）`}
       action={
-        <Button size="small" danger onClick={async () => { await api.del('/api/auth/platform'); void qc.invalidateQueries(); }}>
-          解绑
-        </Button>
+        <Popconfirm title="解绑后引擎将无法再学习，确定解绑？" okText="解绑" cancelText="取消"
+          onConfirm={() => unbind.mutate()}>
+          <Button size="small" danger loading={unbind.isPending}>解绑</Button>
+        </Popconfirm>
       } />;
   }
   return (
@@ -137,9 +144,10 @@ const dueColumns: ColumnsType<DueRow> = [
     render: (v: number | null) => {
       if (!v) return '—';
       const left = v - Date.now();
+      if (left <= 0) return <Tag color="red">{new Date(v).toLocaleDateString('zh-CN')}（已过期）</Tag>;
       const d = Math.floor(left / 86400_000);
       return <Tag color={d <= 1 ? 'red' : d <= 3 ? 'orange' : 'default'}>
-        {new Date(v).toLocaleDateString('zh-CN')}（剩 {d < 1 ? Math.round(left / 3600_000) + ' 小时' : d + ' 天'}）
+        {new Date(v).toLocaleDateString('zh-CN')}（剩 {d < 1 ? '不足 1 小时' : d + ' 天'}）
       </Tag>;
     },
   },
@@ -180,6 +188,7 @@ export default function Dashboard() {
           </Col>
         </Row>
       )}
+      {heat.isError && <Alert type="warning" showIcon message={(heat.error as Error).message} style={{ marginTop: 12 }} />}
       <div style={{ marginTop: 12 }}>
         {heat.isPending && <Card size="small"><Skeleton active title paragraph={{ rows: 3 }} /></Card>}
         {heat.data && <Heat data={heat.data} />}
@@ -187,7 +196,7 @@ export default function Dashboard() {
       <Card size="small" title="必修临近截止（7 天内）" style={{ marginTop: 12 }}>
         <Table<DueRow> rowKey="bid" size="small" columns={dueColumns} dataSource={tasks.data?.due ?? []}
           loading={tasks.isLoading} pagination={false} scroll={{ x: 'max-content' }}
-          locale={{ emptyText: '近 7 天没有要截止的必修任务' }} />
+          locale={{ emptyText: tasks.isError ? (tasks.error as Error).message : '近 7 天没有要截止的必修任务' }} />
       </Card>
     </div>
   );

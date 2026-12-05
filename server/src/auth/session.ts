@@ -20,7 +20,9 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const [saltHex, hashHex] = stored.split(':');
   if (!saltHex || !hashHex) return false;
   const hash = await scrypt(password, Buffer.from(saltHex, 'hex'), 32);
-  return timingSafeEqual(hash, Buffer.from(hashHex, 'hex'));
+  const expect = Buffer.from(hashHex, 'hex');
+  if (expect.length !== hash.length) return false;   // 损坏行: 按登录失败处理, 不让 timingSafeEqual 抛 500
+  return timingSafeEqual(hash, expect);
 }
 
 export async function createSession(req: Request, res: Response, userId: string): Promise<void> {

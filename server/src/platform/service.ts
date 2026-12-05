@@ -76,27 +76,32 @@ export interface PersonCourse {
 }
 
 export async function personCourses(token: string, businessType: number, pageSize = 500): Promise<PersonCourse[]> {
-  const { status, body } = await platformReq(token, 'GET', API.PERSON_COURSE, {
-    params: { page: 1, pageSize, findStudy: 0, businessType, studyTimeOrder: 'desc', finishStatus: '', isRequired: '' },
-  });
-  if (status !== 200 || !body || Array.isArray(body)) return [];
   const out: PersonCourse[] = [];
   const seen = new Set<string>();
-  for (const it of ((body as Row).items ?? []) as Row[]) {
-    const bid = it.courseId as string | undefined;
-    if (!bid || seen.has(bid)) continue;
-    seen.add(bid);
-    out.push({
-      bid,
-      name: String(asRow(it.courseInfo).name ?? ''),
-      required: it.isRequired === 1,
-      finish: Number(it.finishStatus ?? 0),
-      studiedSec: num(it.studyTotalTime),
-      businessType,
-      regTime: num(it.registerTime) || null,
-      endTime: num(asRow(it.courseInfo).endTime) || null,
-      kind: businessType === 0 ? '课程' : '专题',
+  // 翻页拉全：单页 500 截断会让必修截止/已加入标记/任务列表静默缺课
+  for (let page = 1; page <= 10; page++) {
+    const { status, body } = await platformReq(token, 'GET', API.PERSON_COURSE, {
+      params: { page, pageSize, findStudy: 0, businessType, studyTimeOrder: 'desc', finishStatus: '', isRequired: '' },
     });
+    if (status !== 200 || !body || Array.isArray(body)) return page === 1 ? [] : out;
+    const items = ((body as Row).items ?? []) as Row[];
+    for (const it of items) {
+      const bid = it.courseId as string | undefined;
+      if (!bid || seen.has(bid)) continue;
+      seen.add(bid);
+      out.push({
+        bid,
+        name: String(asRow(it.courseInfo).name ?? ''),
+        required: it.isRequired === 1,
+        finish: Number(it.finishStatus ?? 0),
+        studiedSec: num(it.studyTotalTime),
+        businessType,
+        regTime: num(it.registerTime) || null,
+        endTime: num(asRow(it.courseInfo).endTime) || null,
+        kind: businessType === 0 ? '课程' : '专题',
+      });
+    }
+    if (!items.length || items.length < pageSize || seen.size >= num((body as Row).recordCount)) break;
   }
   return out;
 }
@@ -123,7 +128,11 @@ export async function studyLogs(token: string): Promise<StudyLogEntry[]> {
       try {
         const { body: b } = await platformReq(token, 'GET', path, { params: { businessType, startTime: start, endTime: end, page, pageSize: 100 } });
         if (b && !Array.isArray(b)) body = b as Row;
-      } catch { return; }
+      } catch (e) {
+        if (page === 1) throw new PlatformError(`学习日志读取失败：${e instanceof Error ? e.message : String(e)}`);
+        console.error(`[service] 学习日志第 ${page} 页失败，降级截断:`, e);
+        break;   // 后续页失败可降级，但不能伪装成"零学时"且无声无息
+      }
       for (const it of ((body?.items ?? []) as Row[])) {
         const sec = num(it.studyTotalTime);
         const ts = it.lastAccessTime ?? it.finishTime ?? it.markTime;
@@ -176,7 +185,11 @@ export async function scheduleItems(token: string, windowDays = 365): Promise<Sc
       try {
         const { body: b } = await platformReq(token, 'GET', src.path, { params: { ...src.params, page, pageSize: 50, _: Date.now() } });
         if (b && !Array.isArray(b)) body = b as Row;
-      } catch { break; }
+      } catch (e) {
+        if (page === 1) throw new PlatformError(`日程读取失败（${src.kind}）：${e instanceof Error ? e.message : String(e)}`);
+        console.error(`[service] 日程 ${src.kind} 第 ${page} 页失败，降级截断:`, e);
+        break;
+      }
       for (const it of ((body?.items ?? []) as Row[])) {
         const id = it.id as string | undefined;
         if (!id) continue;

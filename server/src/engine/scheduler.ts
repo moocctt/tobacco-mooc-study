@@ -22,7 +22,12 @@ async function tick(): Promise<void> {
     if (minutesNow < due || minutesNow - due > GRACE_MIN) continue;
     const user = await prisma.user.findUnique({ where: { id: s.userId }, select: { platformUsername: true } });
     if (!user?.platformUsername) continue; // 未绑定平台，跳过（明天再试）
-    if (runStatus(s.userId).running) { continue; } // 手动跑着，今天算数
+    if (runStatus(s.userId).running) {
+      // 手动跑着，今天算数：必须落 lastRunDay，否则手动跑结束仍在 30 分钟宽限内时
+      // 下一个 tick 会照常补发定时运行（重复负载 + 意外消耗配额）
+      await prisma.engineSchedule.update({ where: { userId: s.userId }, data: { lastRunDay: day } });
+      continue;
+    }
     // 先落 lastRunDay 再启动：启动失败也不会每分钟重试轰炸
     await prisma.engineSchedule.update({ where: { userId: s.userId }, data: { lastRunDay: day } });
     console.log(`[scheduler] 定时启动 userId=${s.userId}（计划 ${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')}）`);

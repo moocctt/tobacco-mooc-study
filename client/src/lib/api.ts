@@ -3,18 +3,26 @@ export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly code?: string) { super(message); }
 }
 
+// 401 统一处理钩子：main.tsx 注入「作废 ['me'] 查询」的实现，
+// 让 App 在会话过期时立即切回登录页（否则壳内所有查询都 401, 用户无出口）
+let onUnauthorized: (() => void) | null = null;
+export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn; };
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
     credentials: 'same-origin',
+    signal: init?.signal ?? AbortSignal.timeout(30_000),   // 后端挂起时查询不能无限 pending
   });
   const text = await res.text();
   let body: unknown = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = null; }
   if (!res.ok) {
     const b = body as { message?: string; code?: string } | null;
-    // 401 交给 useMe 换登录页；code 让页面做机器可读分支，不猜文案
+    // 401 交给 useMe 换登录页；code 让页面做机器可读分支，不猜文案。
+    // me 请求自身失败不触发钩子（避免「作废→重取→再 401」失效循环）
+    if (res.status === 401 && !path.startsWith('/api/auth/me')) onUnauthorized?.();
     throw new ApiError(b?.message ?? `HTTP ${res.status}`, res.status, res.status === 401 ? 'AUTH' : b?.code);
   }
   return body as T;

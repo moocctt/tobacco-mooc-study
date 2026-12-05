@@ -46,7 +46,7 @@ export default function Library() {
         } />
       )}
 
-      {q && result.isLoading && (
+      {q && (result.isLoading || result.isPlaceholderData) && (
         <div style={{ textAlign: 'center', padding: 32 }}><Spin /></div>
       )}
 

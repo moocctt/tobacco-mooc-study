@@ -27,6 +27,10 @@ function getRun(userId: string): RunState {
 export async function startRun(userId: string, courseId: string, trigger: 'manual' | 'schedule' = 'manual'): Promise<{ ok: boolean; message?: string }> {
   const r = getRun(userId);
   if (r.running) return { ok: false, message: '已在运行中，请先停止' };
+  // 同步占位：检查与置位之间不能隔任何 await，否则双击/手动与定时并发时
+  // 两个请求都能穿过检查、各起一个引擎（单会话顶号风暴 + 双 EngineRun）
+  r.running = true;
+  r.startedAt = Date.now();
   const log = (msg: string) => {
     r.logs.push(`[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`);
     if (r.logs.length > LOG_LIMIT) r.logs.splice(0, r.logs.length - LOG_LIMIT);
@@ -36,7 +40,7 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
   let runId: string | null = null;
   try {
     runId = (await prisma.engineRun.create({ data: { userId, trigger, reason: 'running' } })).id;
-  } catch { /* 建行失败不阻断运行：日志页仍可见进度 */ }
+  } catch (e) { console.error('[runner] EngineRun 建行失败（不阻断运行）:', e); }
   // 同步验证凭据：未绑定/解密失败直接返回失败，而不是假成功让用户干等
   try {
     await platformToken(userId, log);
@@ -46,10 +50,10 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
     if (runId) {
       await prisma.engineRun.update({ where: { id: runId }, data: { endedAt: new Date(), reason: 'error' } }).catch(() => {});
     }
+    r.running = false;   // 凭据验证失败：回滚同步占位，允许重试
+    r.startedAt = null;
     return { ok: false, message: errMsg };
   }
-  r.running = true;
-  r.startedAt = Date.now();
   // 后台跑，不 await；完成后自然置位。platformToken 已缓存，不会再登录
   void (async () => {
     let quotaHit = false;

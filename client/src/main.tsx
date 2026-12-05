@@ -6,18 +6,23 @@ import { ConfigProvider, App as AntApp } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { setUnauthorizedHandler } from './lib/api';
 import { tokens, injectCssVars } from './theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: (failureCount, error) =>
-        // 认证类失败重试没有意义（401/未绑定不会自愈）
-        !(error instanceof ApiError && (error.code === 'AUTH' || error.code === 'UNBOUND')) && failureCount < 1,
+        // 认证类失败重试没有意义（401/未绑定不会自愈）。
+        // failureCount 首次失败即为 1：原来 <1 恒 false, 等于从不重试
+        !(error instanceof ApiError && (error.code === 'AUTH' || error.code === 'UNBOUND')) && failureCount < 3,
       refetchOnWindowFocus: false, staleTime: 30_000,
     },
   },
 });
+
+// 会话过期统一出口：任何请求 401 时作废 ['me']，useMe 立即失败 → App 切回登录页
+setUnauthorizedHandler(() => { void queryClient.invalidateQueries({ queryKey: ['me'] }); });
 
 injectCssVars();
 

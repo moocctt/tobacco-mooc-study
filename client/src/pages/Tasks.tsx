@@ -24,7 +24,7 @@ const columns = (onRun: (bid: string) => void, onDetail: (bid: string) => void):
     r.state === '进行中' || r.state === '已过期'
       ? <Button size="small" icon={<CaretRightOutlined />} onClick={() => onRun(r.bid)}>学</Button>
       : null },
-  { title: '', key: 'act', width: 64, render: (_, r) =>
+  { title: '', key: 'detail', width: 64, render: (_, r) =>
     <Button size="small" type="text" onClick={() => onDetail(r.bid)}>详情</Button> },
 ];
 
@@ -95,7 +95,8 @@ function EnginePanel() {
   }, [status.data]);
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [status.data?.logs.length]);
+    // 依赖 logs 引用而非 length：服务端日志若是固定容量滚动窗口, 长度不变后不再滚动
+  }, [status.data?.logs]);
 
   const start = useMutation({
     mutationFn: (courseId: string) => api.post('/api/engine/start', { courseId }),
@@ -143,10 +144,12 @@ function EnginePanel() {
 function ScheduleCard() {
   const qc = useQueryClient();
   const { message } = App.useApp();
-  const q = useQuery({ queryKey: ['schedule'], queryFn: () => api.get<ScheduleCfg>('/api/engine/schedule') });
+  // 与 Schedule 页的 ['schedule']（日程表）是两个不同接口，缓存键必须区分，
+  // 否则串缓存后开关读不到配置、拨动开关会把 undefined 的 hour/minute 写回后端
+  const q = useQuery({ queryKey: ['engine-schedule'], queryFn: () => api.get<ScheduleCfg>('/api/engine/schedule') });
   const save = useMutation({
     mutationFn: (v: Partial<ScheduleCfg>) => api.put('/api/engine/schedule', v),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['schedule'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['engine-schedule'] }); },
     onError: (e: Error) => message.error(e.message),
   });
   const s = q.data;
@@ -190,7 +193,12 @@ export default function Tasks() {
   const [detailBid, setDetailBid] = useState<string | null>(null);
   const csv = () => {
     const head = '任务名,类型,必修,状态,已学(学时),截止';
-    const esc = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
+    const esc = (v: unknown) => {
+      const s = String(v);
+      // CSV 公式注入防护：以 =+-@ 或制表符开头的值前置单引号，防 Excel/WPS 当公式执行
+      const guarded = /^[=+\-@\t]/.test(s) ? `'${s}` : s;
+      return `"${guarded.replace(/"/g, '""')}"`;
+    };
     const lines = all.map((t) => [
       t.name, t.kind, t.required ? '必修' : '选修', t.state, t.studiedH,
       t.endTime ? new Date(t.endTime).toLocaleString('zh-CN') : '',

@@ -5,8 +5,12 @@
 let ctx: AudioContext | null = null;
 const MUTE_KEY = 'sfx-muted';
 
-export const isMuted = () => localStorage.getItem(MUTE_KEY) === '1';
-export const setMuted = (v: boolean) => localStorage.setItem(MUTE_KEY, v ? '1' : '0');
+// Safari 无痕/隐私模式下 localStorage 访问可能抛 SecurityError，降级为默认不静音
+const safeGet = (): string | null => { try { return localStorage.getItem(MUTE_KEY); } catch { return null; } };
+const safeSet = (v: string): void => { try { localStorage.setItem(MUTE_KEY, v); } catch { /* 存不了就不持久化 */ } };
+
+export const isMuted = () => safeGet() === '1';
+export const setMuted = (v: boolean) => safeSet(v ? '1' : '0');
 
 /** 在首次用户手势时预热 AudioContext：
     否则 Context 在无手势时刻创建会停在 suspended，

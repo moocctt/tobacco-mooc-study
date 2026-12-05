@@ -11,6 +11,7 @@ const fmt = (t: number | null) => (t ? new Date(t).toLocaleString('zh-CN', { mon
 
 function statusOf(x: ScheduleItem) {
   const now = Date.now();
+  if (!x.start && !x.end) return <Tag>—</Tag>;   // 无时间信息不代表进行中
   if (x.start && x.start > now) return <Tag>未开始</Tag>;
   if (x.end && x.end < now) return <Tag>已结束</Tag>;
   return <Tag color="processing">进行中</Tag>;

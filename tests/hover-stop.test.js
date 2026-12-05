@@ -10,7 +10,7 @@ const has = (s) => src.includes(s);
 const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
-check("版本升级到 0.0.24", has("// @version      0.0.24"));
+check("版本升级到 0.0.25", has("// @version      0.0.25"));
 check("按钮包含停止文案节点", has('class="${prefix}-stoplabel"'));
 check("停止文案默认隐藏", has(".${prefix}-stoplabel{display:none"));
 check("运行态由 data-running 标记", has('btnStart.dataset.running = state2.running && !state2.stopFlag ? "1" : "0";'));
@@ -25,8 +25,8 @@ check(
 check("无 hover 设备默认显示停止", has("@media (hover:none)"));
 check(
   "运行中默认文案是学习状态",
-  has("label = `学习中${pctText}`"),
-  "expected: 学习中${pctText}",
+  has("label = `学习中${pctText}${life"),
+  "expected: 学习中${pctText} · <生活化参照>",
 );
 check(
   "运行中不再直接把停止写进默认文案",

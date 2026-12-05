@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 快速刷课学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.24
+// @version      0.0.25
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -895,6 +895,18 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       }
       console.log(`[${consoleTag}] ${msg}`);
     }
+    function etaSense(ms) {
+      const m = ms / 6e4;
+      if (m < 0.15) return "一眨眼";
+      if (m < 1) return "喝口水的功夫";
+      if (m < 5) return "一首歌";
+      if (m < 15) return "一杯咖啡";
+      if (m < 45) return "一集短剧";
+      if (m < 100) return "一集电视剧";
+      if (m < 180) return "一场电影";
+      if (m < 480) return "大半天";
+      return "睡一觉";
+    }
     function fmtEta(ms) {
       if (!(ms > 1e3)) return "";
       const s = Math.round(ms / 1e3);
@@ -988,7 +1000,8 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           label = "正在停止…";
           disabled = true;
         } else if (state2.running) {
-          label = `学习中${pctText}`;
+          const life = p.etaMs ? etaSense(p.etaMs) : "";
+          label = `学习中${pctText}${life ? ` · ${life}` : ""}`;
         } else if (otherTask) {
           label = "另一个标签页学习中";
           disabled = true;

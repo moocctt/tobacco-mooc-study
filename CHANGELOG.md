@@ -7,6 +7,10 @@
 
 > 已合并但尚未升版（当前发布版为 0.0.24）。
 
+### 文档
+
+- 班级任务说明泛化——所有班级类任务（培训班）均自动展开，不限专卖学习 (#43) ([3ebc90a](https://github.com/moocctt/tobacco-mooc-study/commit/3ebc90ac4a0c253569a60fc09dcfe5c566e6602f))
+
 ### 其他
 
 - docs+fix: 小白友好文档重写、README 原理加深、专题 link-pc 路由识别 (#42) ([dcf25d6](https://github.com/moocctt/tobacco-mooc-study/commit/dcf25d6b48b4940cb95d02abbd0ae0b0a49b9f44))

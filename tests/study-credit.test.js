@@ -1,4 +1,4 @@
-// 服务端入账回归：剩余时长归零但服务端学时不动时，必须停下并给出诊断，而不是继续空转。
+// 服务端入账回归：剩余时长归零但服务端学时不动时，必须停下并给出核对，而不是继续空转。
 const fs = require("fs");
 const path = require("path");
 
@@ -88,7 +88,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
     const r = await engine.runAll();
     check("停滞不入账时停下", r.creditHit === true && r.ok === false, JSON.stringify(r));
     check("停在十轮而非五千轮", reportCalls() === 10, JSON.stringify({ r, reportCalls: reportCalls() }));
-    check("日志给出未入账诊断", logs.some((m) => /未入账/.test(m)) && logs.some((m) => /诊断/.test(m)), logs.join(" | "));
+    check("日志给出未入账核对", logs.some((m) => /未入账/.test(m)) && logs.some((m) => /核对/.test(m)), logs.join(" | "));
   }
 
   {

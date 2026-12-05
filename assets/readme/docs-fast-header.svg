@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="230" viewBox="0 0 1200 230" role="img" aria-labelledby="ht hd">
+  <title id="ht">⚡ 快速刷课 · 学习助手：烟草网络学院油猴脚本</title>
+  <desc id="hd">学时报满自动终报结算，几分钟刷完一门课。班级任务自动展开；当天配额用完会明确告诉你。</desc>
+  <rect width="1200" height="230" rx="24" fill="#0B1118"/>
+  <rect x="0" y="0" width="1200" height="230" rx="24" fill="none" stroke="#22303F"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">
+    <rect x="52" y="52" width="6" height="76" rx="3" fill="#F2A66B"/>
+    <text x="76" y="72" font-size="17" fill="#7A8A9E" letter-spacing="2.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">TAMPERMONKEY USERSCRIPT · mooc.ctt.cn · 快速学习助手</text>
+    <text x="76" y="112" font-size="40" font-weight="700" fill="#E8EEF6">⚡ 快速刷课 · 学习助手</text>
+    <text x="76" y="148" font-size="20" fill="#A8B6C8">学时报满自动终报结算，几分钟刷完一门课。</text>
+    <text x="76" y="176" font-size="20" fill="#A8B6C8">班级任务自动展开；当天配额用完会明确告诉你。</text>
+    <rect x="1000" y="58" width="150" height="34" rx="17" fill="#C25E12"/>
+    <text x="1075.0" y="80" font-size="18" fill="#FFFFFF" text-anchor="middle">专属面板样式</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#7A8A9E" text-anchor="end">
+      <text x="1148" y="130">右下角悬浮面板</text>
+      <text x="1148" y="154" fill="#F2A66B">强调色取自平台品牌色</text>
+      <text x="1148" y="178">日志保留 60 行</text>
+    </g>
+    <line x1="52" y1="200" x2="1148" y2="200" stroke="#22303F"/>
+    <text x="52" y="220" font-size="15" fill="#7A8A9E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">非官方工具 · 仅供个人学习进度管理 · 后果自负</text>
+  </g>
+</svg>

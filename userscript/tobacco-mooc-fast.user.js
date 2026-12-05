@@ -1284,7 +1284,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
   function currentBidFromHash(hash) {
     try {
       const h = decodeURIComponent(hash || "");
-      const m = h.match(/course\/detail\/\d+&([^&/]+)/) || h.match(/subject\/detail\/([^&/?#]+)/) || h.match(/course\/detail\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+      const m = h.match(/course\/detail\/\d+&([^&/]+)/) || h.match(/subject\/detail\/([^&/?#]+)/) || h.match(/subject\/link-pc\/([^&/?#]+)/) || h.match(/course\/detail\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
       return m ? m[1] : "";
     } catch {
       return "";

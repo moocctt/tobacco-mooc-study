@@ -45,7 +45,9 @@ export function bumpVersion(version, part) {
 }
 
 export function applyVersion(code, version) {
-  return code.replace(/^\/\/\s*@version\s+\S+/m, `// @version      ${version}`);
+  return code
+    .replace(/^\/\/\s*@version\s+\S+/m, `// @version      ${version}`)
+    .replace(/var SCRIPT_VERSION = "[^"]+";/, `var SCRIPT_VERSION = "${version}";`);
 }
 
 export function applyBadge(json, version) {

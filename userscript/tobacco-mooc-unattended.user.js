@@ -17,6 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
+  var SCRIPT_VERSION = "0.0.26";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {
@@ -783,6 +784,7 @@ ${P} #${prefix}-log::-webkit-scrollbar{width:8px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb{background:rgba(110,100,90,.32);border-radius:4px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb:hover{background:rgba(110,100,90,.48)}
 ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
+${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);background:var(--p-header);color:var(--p-dim);font:11px/1.5 ${FONT_MONO}}
 @media (prefers-reduced-motion:reduce){${P} #${prefix}-start,${P} .${prefix}-fill,${P} .${prefix}-chev{transition:none}}
 `;
   }
@@ -1042,6 +1044,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           <button id="${prefix}-start" type="button"><i class="${prefix}-track"></i><i class="${prefix}-fill"></i><span class="${prefix}-label"></span><span class="${prefix}-stoplabel"></span></button>
         </div>
         <div id="${prefix}-log"><div class="${prefix}-empty">点击开始后会显示学习记录</div></div>
+        <div class="${prefix}-foot">油猴脚本 v${SCRIPT_VERSION} · 非官方工具，风险自担</div>
       </div>`;
       const root = document.documentElement || document.body;
       if (!root) return;

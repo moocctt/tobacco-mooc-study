@@ -12,6 +12,8 @@ const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
 check("版本升级到 0.0.26", has("// @version      0.0.26"));
+check("底部显示脚本版本", has('class="${prefix}-foot"') && has("油猴脚本 v${SCRIPT_VERSION}"));
+check("快刷主动风险提醒", !isFast || (has("\\u98CE\\u9669\\u63D0\\u793A") && has("\\u98CE\\u9669\\u81EA\\u62C5")));
 check("保留暖纸底", has("--p-bg:#fbf8f3"));
 check("保留平面面板", !has("backdrop-filter:blur"));
 check("存在导航栏取色函数", has("function headerColor(fallback)"));

@@ -17,6 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
+  var SCRIPT_VERSION = "0.0.26";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {
@@ -867,6 +868,7 @@ ${P} #${prefix}-log::-webkit-scrollbar{width:8px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb{background:rgba(110,100,90,.32);border-radius:4px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb:hover{background:rgba(110,100,90,.48)}
 ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
+${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);background:var(--p-header);color:var(--p-dim);font:11px/1.5 ${FONT_MONO};display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){${P} #${prefix}-start,${P} .${prefix}-fill,${P} .${prefix}-chev{transition:none}}
 `;
   }
@@ -1126,6 +1128,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
           <button id="${prefix}-start" type="button"><i class="${prefix}-track"></i><i class="${prefix}-fill"></i><span class="${prefix}-label"></span><span class="${prefix}-stoplabel"></span></button>
         </div>
         <div id="${prefix}-log"><div class="${prefix}-empty">点击开始后会显示学习记录</div></div>
+        <div class="${prefix}-foot"><span>油猴脚本 v${SCRIPT_VERSION}</span><span>\u975E\u5B98\u65B9\u5DE5\u5177 \u00B7 \u98CE\u9669\u81EA\u62C5\uFF0C\u8BF7\u52FF\u7528\u4E8E\u8003\u8BD5/\u95EE\u5377</span></div>
       </div>`;
       const root = document.documentElement || document.body;
       if (!root) return;
@@ -1155,6 +1158,8 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       if (pendingLogs.length) {
         for (const [t, msg] of pendingLogs.splice(0)) appendLine(t, msg);
       }
+      // \u4E3B\u52A8\u98CE\u9669\u63D0\u9192\uFF1A\u5F00\u533A\u5373\u53EF\u89C1\uFF0C\u4E0D\u7B49\u5230\u70B9\u5F00\u59CB
+      log("\u26A0 \u98CE\u9669\u63D0\u793A\uFF1A\u672C\u811A\u672C\u4E3A\u975E\u5B98\u65B9\u5DE5\u5177\uFF0C\u5B66\u65F6\u8BB0\u5F55\u5C5E\u5355\u4F4D\u5C5E\u804C\u57F9\u8BAD\u8BB0\u5F55\uFF1B\u8BF7\u5148\u786E\u8BA4\u5355\u4F4D\u89C4\u5B9A\uFF0C\u98CE\u9669\u81EA\u62C5\u3002\u8003\u8BD5/\u95EE\u5377\u7B49\u771F\u5B9E\u4F5C\u7B54\u7C7B\u4E00\u5F8B\u8DF3\u8FC7\u3002");
       const head = box.querySelector(`.${prefix}-head`);
       makeDraggable(head, box, () => setCollapsed(!state2.collapsed));
       head.addEventListener("keydown", (e) => {

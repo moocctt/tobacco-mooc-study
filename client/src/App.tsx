@@ -1,11 +1,12 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Layout, Menu, Space, Spin, Tag, App as AntApp } from 'antd';
 import { DashboardOutlined, LogoutOutlined, PlayCircleOutlined, AppstoreOutlined, CalendarOutlined, SoundOutlined, MutedOutlined } from '@ant-design/icons';
 import './app.css';
-import { api, type Me } from './lib/api';
+import { api, type EngineStatus, type Me, ApiError } from './lib/api';
 import { isMuted, setMuted, warmup } from './lib/sfx';
+import { sfx } from './lib/sfx';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Tasks from './pages/Tasks';
@@ -18,7 +19,10 @@ function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: () => api.get<Me>('/api/auth/me'),
-    retry: false,
+    // 认证失败不重试; 网络抖动/瞬时 5xx 重试 2 次——
+    // 不再因一次超时把有效会话的用户弹回登录页（审计 中6）
+    retry: (failureCount, error) =>
+      failureCount < 2 && !(error instanceof ApiError && error.code === 'AUTH'),
   });
 }
 
@@ -33,6 +37,33 @@ function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
     window.addEventListener('pointerdown', h, { once: true });
     return () => window.removeEventListener('pointerdown', h);
   }, []);
+  // 引擎状态全局轮询: 与 EnginePanel 同 key 共享缓存, 离开任务页不丢完成边沿（审计 C-10）
+  const engineStatus = useQuery<EngineStatus>({
+    queryKey: ['engine'],
+    queryFn: () => api.get('/api/engine/status'),
+    refetchInterval: (q) => (q.state.data?.running ? 2000 : false),
+  });
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    const st = engineStatus.data;
+    if (wasRunning.current && st && !st.running) {
+      // 引擎停止边沿（原 EnginePanel 逻辑上移, 附带缓存失效——审计 F5）
+      const last = st.logs.at(-1) ?? '';
+      if (last.includes('全部完成')) sfx.done();
+      else if (last.includes('配额')) sfx.stop();
+      // 页面在后台时用系统通知兜底（权限被拒则静默跳过）
+      if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const body = last.includes('配额') ? '当日学时配额已满，已自动停止'
+          : last.includes('全部完成') ? '全部任务处理完毕'
+          : (last.replace(/^\[[^\]]*\]\s*/, '').slice(0, 80) || '引擎已停止');
+        try { new Notification('学习引擎已停止', { body }); } catch { /* 忽略通知失败 */ }
+      }
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['hours'] });
+      void qc.invalidateQueries({ queryKey: ['heatmap'] });
+    }
+    wasRunning.current = Boolean(st?.running);
+  }, [engineStatus.data]);
   const toggleSound = () => {
     const next = !soundOn;
     setMuted(!next);
@@ -41,9 +72,20 @@ function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
     if (next) warmup();
   };
   const logout = async () => {
-    try { await api.post('/api/auth/logout'); }
-    catch { /* 会话已过期时服务端返回 401：等效于已退出，不提示失败 */ }
-    finally { await qc.invalidateQueries(); message.success('已退出'); }
+    try {
+      await api.post('/api/auth/logout');
+      await qc.invalidateQueries();
+      message.success('已退出');
+    } catch (e) {
+      // 401 = 会话已过期, 等效于已退出; 网络失败则如实告知、留在壳内
+      // （此前 finally 一律报成功+作废缓存, 会把没退出的用户弹去登录页——审计 低2）
+      if (e instanceof ApiError && e.status === 401) {
+        await qc.invalidateQueries();
+        message.success('已退出');
+      } else {
+        message.error('退出失败：网络异常，会话仍有效');
+      }
+    }
   };
   return (
     <Layout style={{ minHeight: '100vh' }}>

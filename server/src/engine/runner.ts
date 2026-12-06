@@ -1,16 +1,20 @@
 // 每用户引擎实例管理：进程内运行，日志环形缓冲，重启即清空（引擎本来就是短任务）。
 import { createEngine } from './engine.js';
 import { PlatformError } from '../platform/client.js';
-import { platformToken } from '../auth/routes.js';
+import { platformToken, setEngineRunningCheck } from '../auth/routes.js';
 import { prisma } from '../db.js';
 
 const LOG_LIMIT = 500;
+
+// 引擎持有 token 快照: 运行期间 platformToken 不做 TTL 失效（中途重登=顶号→401 全局终止）
+setEngineRunningCheck((userId) => runStatus(userId).running);
 
 interface RunState {
   engine: ReturnType<typeof createEngine> | null;
   logs: string[];
   running: boolean;
   startedAt: number | null;
+  stopPending: boolean;   // 启动窗口内（登录在途 engine 未建）收到的停止意图（审计 P2-1）
 }
 
 const runs = new Map<string, RunState>();
@@ -18,7 +22,7 @@ const runs = new Map<string, RunState>();
 function getRun(userId: string): RunState {
   let r = runs.get(userId);
   if (!r) {
-    r = { engine: null, logs: [], running: false, startedAt: null };
+    r = { engine: null, logs: [], running: false, startedAt: null, stopPending: false };
     runs.set(userId, r);
   }
   return r;
@@ -31,6 +35,7 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
   // 两个请求都能穿过检查、各起一个引擎（单会话顶号风暴 + 双 EngineRun）
   r.running = true;
   r.startedAt = Date.now();
+  r.stopPending = false;
   const log = (msg: string) => {
     r.logs.push(`[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`);
     if (r.logs.length > LOG_LIMIT) r.logs.splice(0, r.logs.length - LOG_LIMIT);
@@ -47,11 +52,12 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
   } catch (e) {
     const errMsg = e instanceof Error ? e.message : String(e);
     log(`✗ ${errMsg}`);
-    if (runId) {
-      await prisma.engineRun.update({ where: { id: runId }, data: { endedAt: new Date(), reason: 'error' } }).catch(() => {});
-    }
-    r.running = false;   // 凭据验证失败：回滚同步占位，允许重试
+    r.running = false;    // 先同步复位再收尾 DB：占位未释放期间的重试不被 409 挡住（审计 P2-2）
     r.startedAt = null;
+    r.engine = null;
+    if (runId) {
+      void prisma.engineRun.update({ where: { id: runId }, data: { endedAt: new Date(), reason: 'error' } }).catch(() => {});
+    }
     return { ok: false, message: errMsg };
   }
   // 后台跑，不 await；完成后自然置位。platformToken 已缓存，不会再登录
@@ -63,6 +69,7 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
       const token = await platformToken(userId, log);
       const engine = createEngine({ token, log });
       r.engine = engine;
+      if (r.stopPending) engine.stop();   // 启动窗口内的停止请求立即生效（审计 P2-1）
       const res = await engine.runAll(courseId);
       quotaHit = res.quotaHit;
       errMsg = res.error;
@@ -74,7 +81,7 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
       if (runId) {
         const reason = errMsg ? 'error' : s?.stopFlag ? 'stopped' : quotaHit ? 'quota' : 'completed';
         await prisma.engineRun.update({ where: { id: runId }, data: {
-          endedAt: new Date(), reason, submitted: s?.submitted ?? null,
+          endedAt: new Date(), reason, submitted: s?.totalSubmitted ?? s?.submitted ?? null,
         } }).catch(() => {});
       }
       r.running = false;
@@ -87,7 +94,8 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
 export function stopRun(userId: string): { ok: boolean; message?: string } {
   const r = getRun(userId);
   if (!r.running) return { ok: false, message: '当前没有运行中的任务' };
-  r.engine?.stop();
+  if (r.engine) r.engine.stop();
+  else r.stopPending = true;   // engine 未建（登录在途）: 记下意图, 建好后立即停（审计 P2-1）
   return { ok: true };
 }
 

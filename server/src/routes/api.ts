@@ -15,6 +15,32 @@ const asyncH = (fn: (req: import('express').Request, res: import('express').Resp
   (req: import('express').Request, res: import('express').Response, next: import('express').NextFunction) => { fn(req, res).catch(next); };
 apiRouter.use(requireAuth);
 
+// 重端点按用户滑动窗限流: /api/tasks 翻页后单次最多 ~30 个上游请求, 脚本刷会放大平台负载（审计 S-15）
+const heavyHits = new Map<string, number[]>();
+const HEAVY_WINDOW = 60_000, HEAVY_MAX = 10;
+const HEAVY_PATHS = new Set(['/tasks', '/library', '/ics', '/joined', '/heatmap', '/history', '/hours']);
+apiRouter.use((req, res, next) => {
+  if (!HEAVY_PATHS.has(req.path)) { next(); return; }
+  const now = Date.now();
+  const k = req.user!.id;
+  const hits = (heavyHits.get(k) ?? []).filter((t) => now - t < HEAVY_WINDOW);
+  if (hits.length >= HEAVY_MAX) {
+    res.status(429).json({ message: '请求过于频繁，请稍后再试' });
+    return;
+  }
+  hits.push(now);
+  heavyHits.set(k, hits);
+  // 防无界增长: 顺手清扫过期键
+  if (heavyHits.size > 20000) {
+    for (const [key, ts] of heavyHits) {
+      const alive = ts.filter((t) => now - t < HEAVY_WINDOW);
+      if (alive.length === 0) heavyHits.delete(key); else heavyHits.set(key, alive);
+      if (heavyHits.size <= 10000) break;
+    }
+  }
+  next();
+});
+
 const fmtH = (sec: number) => (sec / 3600).toFixed(2);
 
 /** 统一错误出口：未绑定平台账号返回 400 + code=UNBOUND，其余 502 */

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Card, Empty, Input, Segmented, Select, Space, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Card, Empty, Input, Pagination, Segmented, Select, Space, Spin, Tag, Tooltip, Typography } from 'antd';
 import { api, LIBRARY_KINDS, type LibraryItem, type LibraryResult } from '../lib/api';
 
 export default function Library() {
@@ -8,10 +8,12 @@ export default function Library() {
   const [kw, setKw] = useState('');
   const [q, setQ] = useState('');
   const [view, setView] = useState<'covers' | 'list'>('covers');
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [kind, q]);   // 关键词/类型变化回到第 1 页
 
   const result = useQuery<LibraryResult>({
-    queryKey: ['library', kind, q],
-    queryFn: () => api.get(`/api/library?kind=${kind}&kw=${encodeURIComponent(q)}`),
+    queryKey: ['library', kind, q, page],
+    queryFn: () => api.get(`/api/library?kind=${kind}&kw=${encodeURIComponent(q)}&page=${page}`),
     enabled: q.length > 0,
     placeholderData: (prev) => prev,
   });
@@ -92,6 +94,12 @@ export default function Library() {
 
       {q && !result.isLoading && !items.length && !result.isError &&
         <Typography.Text type="secondary">没有匹配结果</Typography.Text>}
+
+      {q && result.data && result.data.total > items.length && (
+        <Pagination size="small" current={page} pageSize={20} total={result.data.total}
+          showSizeChanger={false} style={{ marginTop: 12, textAlign: 'center' }}
+          onChange={setPage} />
+      )}
     </Card>
   );
 }

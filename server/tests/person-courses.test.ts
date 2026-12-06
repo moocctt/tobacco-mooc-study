@@ -53,9 +53,9 @@ describe('personCourses 翻页终止条件', () => {
     expect(mocks.platformReq).toHaveBeenCalledTimes(1);
   });
 
-  it('首页请求失败/非 200：返回空数组（而非抛错）', async () => {
+  it('首页请求失败/非 200：抛 PlatformError（失败不伪装成「没有任务」，审计 P2-8）', async () => {
     mocks.platformReq.mockResolvedValueOnce({ status: 502, body: null });
-    expect(await personCourses('tok', 0)).toHaveLength(0);
+    await expect(personCourses('tok', 0)).rejects.toThrow('任务列表读取失败');
   });
 
   it('后续页失败：保留已拉到的结果', async () => {

@@ -33,7 +33,7 @@ interface Section { id: string; rid: string; name: string; type: number; finish:
 export function createEngine({ token, config = fastConfig, log = () => {} }: {
   token: string; config?: EngineConfig; log?: (msg: string) => void;
 }) {
-  const state = { running: false, stopFlag: false, course: '', section: '', round: 0, submitted: 0 };
+  const state = { running: false, stopFlag: false, course: '', section: '', round: 0, submitted: 0, totalSubmitted: 0 };
 
   async function req(method: 'GET' | 'POST', path: string, opts: { params?: Row; data?: Row } = {}) {
     const { status, body } = await platformReq(token, method, path, opts);
@@ -45,8 +45,8 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
    *  finishStatus ∈ DONE 视为已完成。 */
   async function undoneTasks(): Promise<Row[]> {
     const out: Row[] = [];
-    const seen = new Set<string>();
     for (const bt of [0, 2]) {
+      const seen = new Set<string>();   // 每 bt 独立去重: recordCount 是单 bt 口径, 共享 seen 会提前断页（审计 P2-10）
       for (let page = 1; page <= 10; page++) {
         const [code, body] = await req('GET', API.PERSON_COURSE, {
           params: { page, pageSize: 500, findStudy: 0, businessType: bt, studyTimeOrder: 'desc', finishStatus: '', isRequired: '' },
@@ -65,7 +65,8 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
             required: it.isRequired,
           });
         }
-        if (!items.length || items.length < 500 || seen.size >= num((body as Row).recordCount)) break;
+        const total = num((body as Row).recordCount);
+        if (!items.length || items.length < 500 || (total > 0 && seen.size >= total)) break;
       }
     }
     // 必修优先（稳定排序：必修在前，课程类仍在专题类之前）
@@ -236,6 +237,7 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
       }
       submitted += step;
       state.submitted = submitted;
+      state.totalSubmitted += submitted;   // run 级累计: EngineRun.submitted 不再只记最后一小节（审计 P2-6）
       if (courseId) {
         try { await progressUpdate(courseId); } catch (e) { log(`  · 进度刷新失败（不影响已提交学时）：${e instanceof Error ? e.message : e}`); }
       }

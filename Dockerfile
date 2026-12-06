@@ -16,6 +16,8 @@ RUN npm prune --omit=dev --workspaces --include-workspace-root
 RUN npm run db:generate:prod -w server
 
 FROM node:22-alpine
+# TZ=Asia/Shanghai 需要 tzdata（审计 S-05: 无 tzdata 时 musl 按 UTC 解释时区名）
+RUN apk add --no-cache tzdata
 WORKDIR /app
 # Prisma 引擎在 alpine 上加载需要 openssl
 RUN apk add --no-cache openssl

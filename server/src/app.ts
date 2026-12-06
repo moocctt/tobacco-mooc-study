@@ -15,6 +15,8 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
   app.use(cookieParser());
+  // 点击劫持防护: 控制台含启动引擎/解绑平台账号等点击型操作（审计 P2-12）
+  app.use((_req, res, next) => { res.setHeader('X-Frame-Options', 'DENY'); next(); });
 
   // 认证端点限流：防爆破与无限注册（内存滑窗，按 IP）。GET /me 不计入此预算，另有粗限流
   const authHits = new Map<string, number[]>();
@@ -50,6 +52,39 @@ export function createApp() {
     next();
   });
 
+  // IPv6 按 /64 聚合: 高基数地址洪泛不再挤掉正常用户的计数（审计 S-08）
+  const ipKey = (ip: string): string => {
+    if (!ip || !ip.includes(':')) return ip;
+    const bare = ip.split('%')[0] ?? ip;
+    return bare.split(':').slice(0, 4).join(':') + '::/64';
+  };
+
+  // 登录/注册按 IP+用户名 二级计数: 分布式低频爆破可绕过纯 IP 维度（审计 S-08）
+  const userFailHits = new Map<string, number[]>();
+  const UF_WINDOW = 15 * 60_000, UF_MAX = 10;
+  app.use('/api/auth', (req, res, next) => {
+    const isLoginLike = req.method === 'POST' && (req.path === '/login' || req.path === '/register');
+    const uname = typeof (req.body as { username?: unknown } | undefined)?.username === 'string'
+      ? String((req.body as { username: string }).username).slice(0, 64) : '';
+    if (isLoginLike && uname) {
+      const now = Date.now();
+      const k = `${ipKey(req.ip ?? 'unknown')}|${uname}`;
+      const hits = (userFailHits.get(k) ?? []).filter((t) => now - t < UF_WINDOW);
+      if (hits.length >= UF_MAX) {
+        res.status(429).json({ message: '该账号尝试过于频繁，请稍后再试' });
+        return;
+      }
+      res.on('finish', () => {
+        if (res.statusCode >= 400) {
+          hits.push(now);
+          userFailHits.set(k, hits);
+          prune(userFailHits, now, UF_WINDOW, 20000);
+        }
+      });
+    }
+    next();
+  });
+
   app.use('/api/auth', authRouter);
   app.use('/api', apiRouter);
 
@@ -63,6 +98,12 @@ export function createApp() {
   // 统一错误兜底
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error('[app]', err.message);
+    const typed = err as { status?: number; type?: string };
+    const badBody = typed.type === 'entity.parse.failed' || typed.status === 400;
+    if (badBody) {
+      res.status(400).json({ message: '请求体不是合法 JSON' });   // 客户端错误不再被兜成 500（审计 P2-11）
+      return;
+    }
     res.status(500).json({ message: env.isProd ? '服务器内部错误' : err.message });
   });
 

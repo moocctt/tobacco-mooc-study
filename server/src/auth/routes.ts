@@ -95,8 +95,12 @@ export async function platformCreds(userId: string): Promise<{ username: string;
   }
 }
 
-/** 每用户平台令牌缓存：401 时用库内凭据重登一次 */
-const tokens = new Map<string, string>();
+/** 每用户平台令牌缓存：401 时用库内凭据重登一次；另加惰性 TTL（审计 S-13） */
+const tokens = new Map<string, { token: string; ts: number }>();
+const TOKEN_TTL_MS = 6 * 3600_000;
+let _engineRunning: (userId: string) => boolean = () => false;
+/** runner 注入: 引擎持有 token 快照, 运行期间不做 TTL 失效（中途重登=顶号） */
+export function setEngineRunningCheck(fn: (userId: string) => boolean): void { _engineRunning = fn; }
 // in-flight 去重：平台 PC 端单会话（enableUnique=1），并发 platformLogin 互相当成「另一端登录」顶号，
 // 先到的 token 立即失效，触发登录风暴。按 userId 合并并发请求，成功失败都清锁
 const tokenInflight = new Map<string, Promise<string>>();
@@ -104,14 +108,20 @@ export function invalidateToken(userId: string): void { tokens.delete(userId); }
 
 export async function platformToken(userId: string, log: (m: string) => void = () => {}): Promise<string> {
   const cached = tokens.get(userId);
-  if (cached) return cached;
+  if (cached) {
+    if (Date.now() - cached.ts > TOKEN_TTL_MS && !_engineRunning(userId)) {
+      tokens.delete(userId);   // 惰性 TTL: 过期即弃, 下次调用重登（in-flight 去重照常生效）
+    } else {
+      return cached.token;
+    }
+  }
   let p = tokenInflight.get(userId);
   if (!p) {
     p = (async () => {
       const creds = await platformCreds(userId);
       if (!creds) throw new PlatformError('尚未绑定平台账号', true);
       const token = await platformLogin(creds.username, creds.password, creds.company);
-      tokens.set(userId, token);
+      tokens.set(userId, { token, ts: Date.now() });
       log(`平台登录成功：${creds.username}`);
       return token;
     })();

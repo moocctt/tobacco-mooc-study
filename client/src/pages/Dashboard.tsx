@@ -146,8 +146,9 @@ const dueColumns: ColumnsType<DueRow> = [
       const left = v - Date.now();
       if (left <= 0) return <Tag color="red">{new Date(v).toLocaleDateString('zh-CN')}（已过期）</Tag>;
       const d = Math.floor(left / 86400_000);
+      const hrs = Math.ceil(left / 3600_000);
       return <Tag color={d <= 1 ? 'red' : d <= 3 ? 'orange' : 'default'}>
-        {new Date(v).toLocaleDateString('zh-CN')}（剩 {d < 1 ? '不足 1 小时' : d + ' 天'}）
+        {new Date(v).toLocaleDateString('zh-CN')}（剩 {d < 1 ? `${hrs} 小时` : `${d} 天`}）
       </Tag>;
     },
   },

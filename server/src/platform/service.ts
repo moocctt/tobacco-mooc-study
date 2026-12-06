@@ -80,10 +80,15 @@ export async function personCourses(token: string, businessType: number, pageSiz
   const seen = new Set<string>();
   // 翻页拉全：单页 500 截断会让必修截止/已加入标记/任务列表静默缺课
   for (let page = 1; page <= 10; page++) {
-    const { status, body } = await platformReq(token, 'GET', API.PERSON_COURSE, {
+    const r = await platformReq(token, 'GET', API.PERSON_COURSE, {
       params: { page, pageSize, findStudy: 0, businessType, studyTimeOrder: 'desc', finishStatus: '', isRequired: '' },
     });
-    if (status !== 200 || !body || Array.isArray(body)) return page === 1 ? [] : out;
+    if (r.status !== 200 || !r.body || Array.isArray(r.body)) {
+      // 首页失败抛错走统一 502——数据缺失不能伪装成「没有任务」（审计 P2-8, 对齐 S-07 理由）
+      if (page === 1) throw new PlatformError(`任务列表读取失败（HTTP ${r.status}）`, r.status === 401);
+      break;
+    }
+    const body = r.body as Row;
     const items = ((body as Row).items ?? []) as Row[];
     for (const it of items) {
       const bid = it.courseId as string | undefined;
@@ -101,7 +106,9 @@ export async function personCourses(token: string, businessType: number, pageSiz
         kind: businessType === 0 ? '课程' : '专题',
       });
     }
-    if (!items.length || items.length < pageSize || seen.size >= num((body as Row).recordCount)) break;
+    const total = num((body as Row).recordCount);
+    // recordCount 缺失/为 0 时按页满续页, >500 门课不再静默截断（审计 P2-9）
+    if (!items.length || items.length < pageSize || (total > 0 && seen.size >= total)) break;
   }
   return out;
 }
@@ -126,9 +133,11 @@ export async function studyLogs(token: string): Promise<StudyLogEntry[]> {
     for (let page = 1; page <= 20; page++) {
       let body: Row | null = null;
       try {
-        const { body: b } = await platformReq(token, 'GET', path, { params: { businessType, startTime: start, endTime: end, page, pageSize: 100 } });
-        if (b && !Array.isArray(b)) body = b as Row;
+        const r = await platformReq(token, 'GET', path, { params: { businessType, startTime: start, endTime: end, page, pageSize: 100 } });
+        if (r.status !== 200) throw new PlatformError(`学习日志请求失败（HTTP ${r.status}）`, r.status === 401);
+        if (r.body && !Array.isArray(r.body)) body = r.body as Row;
       } catch (e) {
+        if (e instanceof PlatformError && e.auth) throw e;   // 会话过期交 withPlatform 重登, 不静默降级（审计 P2-7）
         if (page === 1) throw new PlatformError(`学习日志读取失败：${e instanceof Error ? e.message : String(e)}`);
         console.error(`[service] 学习日志第 ${page} 页失败，降级截断:`, e);
         break;   // 后续页失败可降级，但不能伪装成"零学时"且无声无息
@@ -183,9 +192,11 @@ export async function scheduleItems(token: string, windowDays = 365): Promise<Sc
     for (let page = 1; page <= 4; page++) {
       let body: Row | null = null;
       try {
-        const { body: b } = await platformReq(token, 'GET', src.path, { params: { ...src.params, page, pageSize: 50, _: Date.now() } });
-        if (b && !Array.isArray(b)) body = b as Row;
+        const r = await platformReq(token, 'GET', src.path, { params: { ...src.params, page, pageSize: 50, _: Date.now() } });
+        if (r.status !== 200) throw new PlatformError(`日程请求失败（${src.kind} HTTP ${r.status}）`, r.status === 401);
+        if (r.body && !Array.isArray(r.body)) body = r.body as Row;
       } catch (e) {
+        if (e instanceof PlatformError && e.auth) throw e;   // 同 P2-7: auth 错误穿透
         if (page === 1) throw new PlatformError(`日程读取失败（${src.kind}）：${e instanceof Error ? e.message : String(e)}`);
         console.error(`[service] 日程 ${src.kind} 第 ${page} 页失败，降级截断:`, e);
         break;

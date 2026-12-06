@@ -75,25 +75,7 @@ function EnginePanel() {
     refetchInterval: (q) => (q.state.data?.running ? 2000 : false),
   });
   const logRef = useRef<HTMLPreElement>(null);
-  // 引擎从运行到停止的边沿：按停止原因给音效（完成/配额）——
-  // status 无显式完成标志，靠最后一条日志区分
-  const wasRunning = useRef(false);
-  useEffect(() => {
-    const st = status.data;
-    if (wasRunning.current && st && !st.running) {
-      const last = st.logs.at(-1) ?? '';
-      if (last.includes('全部完成')) sfx.done();
-      else if (last.includes('配额')) sfx.stop();
-      // 页面在后台时用系统通知兜底（前端被切走听不到音效；权限被拒则静默跳过）
-      if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        const body = last.includes('配额') ? '当日学时配额已满，已自动停止'
-          : last.includes('全部完成') ? '全部任务处理完毕'
-          : (last.replace(/^\[[^\]]*\]\s*/, '').slice(0, 80) || '引擎已停止');
-        try { new Notification('学习引擎已停止', { body }); } catch { /* 忽略通知失败 */ }
-      }
-    }
-    wasRunning.current = Boolean(st?.running);
-  }, [status.data]);
+  // 引擎停止边沿（音效/通知/缓存失效）已上移到 Shell 全局（审计 C-10/F5）: 离开本页也不丢
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
     // 依赖 logs 引用而非 length：服务端日志若是固定容量滚动窗口, 长度不变后不再滚动
@@ -216,7 +198,8 @@ export default function Tasks() {
           <Button size="small" type={onlyRequired ? 'primary' : 'default'} onClick={() => setOnlyRequired((v) => !v)}>
             只看必修
           </Button>
-          <Button size="small" icon={<DownloadOutlined />} onClick={csv} disabled={!all.length}>
+          <Button size="small" icon={<DownloadOutlined />} onClick={csv} disabled={!all.length}
+            title="导出全部任务（不受搜索/筛选影响）">
             下载 CSV
           </Button>
           <Typography.Text type="secondary" className="num">{rows.length} / {all.length}</Typography.Text>

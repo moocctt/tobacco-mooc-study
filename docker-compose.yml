@@ -24,6 +24,7 @@ services:
     environment:
       DATABASE_URL: postgres://mooc:${POSTGRES_PASSWORD}@db:5432/mooc
       PLATFORM_ENC_KEY: ${PLATFORM_ENC_KEY:?需要在 .env 里设置}
+      TZ: Asia/Shanghai   # 调度/日聚合/ICS 均按本地时间设计, 容器默认 UTC 会偏差 8 小时（审计 S-05）
       PORT: 8080
     expose:
       - "8080"

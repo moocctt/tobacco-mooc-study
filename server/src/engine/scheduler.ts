@@ -19,7 +19,9 @@ async function tick(): Promise<void> {
   for (const s of rows) {
     if (s.lastRunDay === day) continue;
     const due = s.hour * 60 + s.minute;
-    if (minutesNow < due || minutesNow - due > GRACE_MIN) continue;
+    // 跨午夜归一: 23:50 的排程在 00:05 tick 时 minutesNow<due, 不归一会永不补跑（审计 P2-4）
+    const delta = (minutesNow < due ? 1440 : 0) + minutesNow - due;
+    if (delta > GRACE_MIN) continue;
     const user = await prisma.user.findUnique({ where: { id: s.userId }, select: { platformUsername: true } });
     if (!user?.platformUsername) continue; // 未绑定平台，跳过（明天再试）
     if (runStatus(s.userId).running) {
@@ -31,7 +33,11 @@ async function tick(): Promise<void> {
     // 先落 lastRunDay 再启动：启动失败也不会每分钟重试轰炸
     await prisma.engineSchedule.update({ where: { userId: s.userId }, data: { lastRunDay: day } });
     console.log(`[scheduler] 定时启动 userId=${s.userId}（计划 ${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')}）`);
-    await startRun(s.userId, '', 'schedule');
+    const res = await startRun(s.userId, '', 'schedule');
+    if (!res.ok && res.message !== '已在运行中，请先停止') {
+      // 启动失败不该消耗当天: 回滚 lastRunDay, 宽限窗口内下个 tick 重试（审计 P2-5）
+      await prisma.engineSchedule.update({ where: { userId: s.userId }, data: { lastRunDay: null } }).catch(() => {});
+    }
   }
 }
 

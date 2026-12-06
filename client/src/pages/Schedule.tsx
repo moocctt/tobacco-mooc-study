@@ -14,6 +14,7 @@ function statusOf(x: ScheduleItem) {
   if (!x.start && !x.end) return <Tag>—</Tag>;   // 无时间信息不代表进行中
   if (x.start && x.start > now) return <Tag>未开始</Tag>;
   if (x.end && x.end < now) return <Tag>已结束</Tag>;
+  if (x.start && !x.end) return <Tag>已开始（无结束时间）</Tag>;   // 无法判定是否仍在进行（审计 低8）
   return <Tag color="processing">进行中</Tag>;
 }
 

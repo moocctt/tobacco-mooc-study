@@ -19,10 +19,8 @@ async function sweepDanglingRuns(): Promise<void> {
     data: { endedAt: new Date(), reason: 'error' },
   }).catch((e) => console.error('[server] 悬挂运行行清扫失败:', e));
 }
-void sweepDanglingRuns();
-
-// 兜底清扫过期会话（登录时也会顺带清，这里防长期无登录的库）
-startScheduler();
+// 清扫完成后才启动调度器: 避免清扫的 updateMany 与首笔定时运行竞态（审计 P2-3）
+sweepDanglingRuns().then(() => startScheduler());
 
 const sweep = setInterval(() => {
   prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});

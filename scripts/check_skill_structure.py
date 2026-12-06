@@ -1,4 +1,4 @@
-"""Check the skill's structural invariants without running a live login."""
+"""Check a skill package's structural invariants without a live login."""
 
 from __future__ import annotations
 
@@ -78,8 +78,9 @@ def check(root: Path) -> list[str]:
     return errors
 
 
-def main() -> int:
-    root = Path(__file__).resolve().parents[1]
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    root = Path(args[0]).resolve() if args else Path(__file__).resolve().parents[1]
     errors = check(root)
     if errors:
         for error in errors:

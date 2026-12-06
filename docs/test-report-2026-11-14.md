@@ -1,6 +1,6 @@
 # 测试与优化报告 · tobacco-mooc-study（2026-11-14）
 
-被测对象：`gandli/tobacco-mooc-study` main（起点 `85d1a3c Initial commit`），本地检出 `C:\Users\user\desktop\tobacco-skill`。
+被测对象：`moocctt/tobacco-mooc-study` main（起点 `85d1a3c Initial commit`），本地检出 `<本机路径>\tobacco-skill`。
 范围：8 个脚本 + 6 篇 reference + 3 个模板 + CI。
 
 ## 一、结论摘要

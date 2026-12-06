@@ -11,7 +11,7 @@
   <text x="230" y="130" font-size="20" fill="#FFFFFF" font-family="PingFang SC,Microsoft YaHei,system-ui,sans-serif">必修课的截止日期提醒我</text>
   <rect x="178" y="164" width="812" height="118" rx="16" fill="#FFFFFF"/>
   <text x="198" y="198" font-size="20" fill="#16241c" font-family="PingFang SC,Microsoft YaHei,system-ui,sans-serif">已生成 1 条必修截止日（课程名已脱敏）：</text>
-  <text x="198" y="224" font-size="18" fill="#1F6F4A" font-family="Menlo,Consolas,ui-monospace,monospace">gandli.github.io/mooc-calendar/mooc-gandli.ics</text>
+  <text x="198" y="224" font-size="18" fill="#1F6F4A" font-family="Menlo,Consolas,ui-monospace,monospace">YOUR_ACCOUNT.github.io/mooc-calendar/mooc-YOUR_ACCOUNT.ics</text>
   <text x="198" y="252" font-size="20" fill="#16241c" font-family="PingFang SC,Microsoft YaHei,system-ui,sans-serif">【截止】必修 · 必修任务 #1（还差 56 天）</text>
   <text x="198" y="274" font-size="18" fill="#6B7A73" font-family="PingFang SC,Microsoft YaHei,system-ui,sans-serif">手机日历添加订阅即可，提前 3 天提醒。</text>
 </svg>

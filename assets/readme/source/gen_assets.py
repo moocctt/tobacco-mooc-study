@@ -129,7 +129,7 @@ open(os.path.join(OUTDIR, "hero.svg"), "w", encoding="utf-8").write(gen_hero())
 open(os.path.join(OUTDIR, "section-1-effect.svg"), "w", encoding="utf-8").write(
     gen_section("01", "你说话，它干活", "每个例子都是真实输出"))
 open(os.path.join(OUTDIR, "section-2-install.svg"), "w", encoding="utf-8").write(
-    gen_section("02", "一条命令装好", "npx skills add gandli/tobacco-mooc-study -g"))
+    gen_section("02", "一条命令装好", "npx skills add moocctt/tobacco-mooc-study -g"))
 open(os.path.join(OUTDIR, "section-3-pitfalls.svg"), "w", encoding="utf-8").write(
     gen_section("03", "它会替你留意的坑", "登录态 · 学时口径 · 异步汇总 · 单端会话"))
 open(os.path.join(OUTDIR, "section-4-risk.svg"), "w", encoding="utf-8").write(
@@ -149,6 +149,6 @@ open(os.path.join(OUTDIR, "chat-study.svg"), "w", encoding="utf-8").write(gen_ch
 open(os.path.join(OUTDIR, "chat-calendar.svg"), "w", encoding="utf-8").write(gen_chat(
     "chat-calendar", "必修截止日进日历", [
         ("user", ["必修课的截止日期提醒我"]),
-        ("ai", ["已生成 1 条必修截止日（课程名已脱敏）：", "gandli.github.io/mooc-calendar/mooc-gandli.ics", "【截止】必修 · 必修任务 #1（还差 56 天）", "手机日历添加订阅即可，提前 3 天提醒。"]),
+        ("ai", ["已生成 1 条必修截止日（课程名已脱敏）：", "YOUR_ACCOUNT.github.io/mooc-calendar/mooc-YOUR_ACCOUNT.ics", "【截止】必修 · 必修任务 #1（还差 56 天）", "手机日历添加订阅即可，提前 3 天提醒。"]),
     ], 320))
 print("generated:", sorted(os.listdir(OUTDIR)))

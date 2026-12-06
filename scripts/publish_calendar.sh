@@ -4,7 +4,7 @@
 #   https://<user>.github.io/<repo>/mooc.ics
 #
 # 主仓库是私有仓库，私有仓库的 Pages 订阅时需要认证，手机日历做不到，
-# 所以日历单独放在一个**公开**仓库里（默认 gandli/mooc-calendar）。
+# 所以日历单独放在一个**公开**仓库里。仓库地址由 CAL_REPO 显式指定（不在仓库内写死任何账号）。
 # 公开 = 谁都能看到事件标题，因此默认开启 --mask-titles（课程名换成「必修任务 #n」）；
 # 你的日历内容不敏感时可以用 MASK_TITLES=0 保留课程名。
 #
@@ -28,7 +28,7 @@ set -euo pipefail
 
 SKILL="${SKILL:-$(cd "$(dirname "$0")/.." && pwd)}"
 PY="${PY:-python3}"
-REPO="${CAL_REPO:-gandli/mooc-calendar}"
+REPO="${CAL_REPO:-YOUR_ACCOUNT/mooc-calendar}"   # 必须显式设置 CAL_REPO=你的账号/mooc-calendar
 # 缓存按仓库分目录：切换 CAL_REPO 用不同目录，绝不删除用户已有内容
 WORK="${CAL_WORK:-$HOME/.cache/mooc-calendar}/$(echo "$REPO" | tr '/' '-')"
 BRANCH="${CAL_BRANCH:-main}"

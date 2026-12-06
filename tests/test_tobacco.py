@@ -149,3 +149,26 @@ def test_load_json_falls_back_to_bak_when_main_corrupt(tmp_path, capsys):
     p.write_text("{corrupt", encoding="utf-8")       # 半写损坏
     assert tobacco.load_json(p, None) == {"v": 1}
     assert "已改用备份" in capsys.readouterr().err
+
+
+def test_import_same_title_different_bizid_not_merged(tmp_path, monkeypatch):
+    """T2 落地回归: 同名不同 businessId 不合并; 再导入幂等（审计 P1）。"""
+    import json as _json
+    from types import SimpleNamespace
+    import mooc_tasks
+    import tobacco
+    monkeypatch.setattr(tobacco, "TASKS_FILE", tmp_path / "tasks.json")
+    rows = [
+        mooc_tasks.normalize({"name": "同名课", "businessType": 0, "businessId": "AAA",
+                              "id": "p1", "duration": 3600}),
+        mooc_tasks.normalize({"name": "同名课", "businessType": 0, "businessId": "BBB",
+                              "id": "p2", "duration": 3600}),
+    ]
+    f = tmp_path / "in.json"
+    f.write_text(_json.dumps(rows), encoding="utf-8")
+    assert tobacco.cmd_task(SimpleNamespace(action="import", file=str(f))) == 0
+    tasks = tobacco.load_db()["tasks"]
+    assert {t["id"] for t in tasks} == {"bt0:AAA", "bt0:BBB"}
+    # 再导入幂等: updated 而非新增
+    assert tobacco.cmd_task(SimpleNamespace(action="import", file=str(f))) == 0
+    assert len(tobacco.load_db()["tasks"]) == 2

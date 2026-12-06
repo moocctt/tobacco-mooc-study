@@ -242,9 +242,10 @@ def run_watch(m: MoocAuth, kind: str, ttl: int, cycles: int, outdir: str,
     if res.get("ok"):
         # 会话端归属用实际通道（qr-app / qr-wechat），不是 --channel 之外的猜测
         _auto_save(res.get("token"), res.get("kind") or kind)
-        print("LOGIN_OK|" + json.dumps({"kind": res.get("kind"),
-                                        "token": _token_view(res.get("token"), full)},
-                                       ensure_ascii=False)[:600], flush=True)
+        payload = json.dumps({"kind": res.get("kind"),
+                              "token": _token_view(res.get("token"), full)},
+                             ensure_ascii=False)
+        print("LOGIN_OK|" + (payload if full else payload[:600]), flush=True)   # --full 不截断（审计 中2）
     return res
 
 
@@ -265,6 +266,8 @@ def main() -> int:
     p.add_argument("--full", action="store_true",
                    help="输出完整 token；默认只显示前 10 位，避免会话凭证明文进日志")
     a = p.parse_args()
+    if a.kind in ("wechat", "app") and (not a.out or a.out == "."):
+        a.out = m.default_qr_out(a.kind)   # 单文件落盘用 "." 必然 IsADirectoryError（审计 低7）
 
     try:
         m = MoocAuth(session_key=a.key)

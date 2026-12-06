@@ -120,8 +120,8 @@ def list_tasks(s) -> list[dict]:
         its = body.get("items") or []
         items += its
         rc = (body or {}).get("recordCount")
-        if not its or (rc is not None and len(items) >= int(rc)) or (rc is None and len(its) < 500):
-            break   # recordCount 缺失: 满页继续翻（审计 低9）
+        if not its or page >= 40 or (rc is not None and len(items) >= int(rc)) or (rc is None and len(its) < 500):
+            break   # recordCount 缺失: 满页继续翻; 页数硬顶防死循环（审计 低9/P2）
         page += 1
     seen, uniq = set(), []
     for t in items:
@@ -160,7 +160,7 @@ def search_courses(s, keyword: str, page_size: int = 20) -> list[dict]:
                             "courseHour": it.get("courseHour") or 0,
                             "visits": it.get("visits") or 0})
             rc = (body or {}).get("recordCount")
-            if not items or (rc is not None and page * page_size >= int(rc)) or (rc is None and len(its) % page_size):
+            if not items or page >= 40 or (rc is not None and page * page_size >= int(rc)) or (rc is None and len(items) % page_size):
                 break   # recordCount 缺失: 满页继续翻（审计 低9）
             page += 1
     return out
@@ -200,8 +200,12 @@ def course_logs(s, business_type: int = 0, days: int = 7) -> list[dict]:
             raise RuntimeError(f"person-courselog 读取失败 HTTP {code}: {str(body)[:120]}")
         items = body.get("items") or []
         out.extend(items)
-        total = int(body.get("recordCount") or 0)
-        if not items or len(out) >= total:
+        try:
+            total = int(body.get("recordCount"))          # 脏值防御（审计 P2）
+        except (TypeError, ValueError):
+            total = None
+        # recordCount 缺失/脏值: 按满页终止（pageSize=100）, 不再只取第一页; 页数硬顶（审计 P2）
+        if not items or page >= 40 or (total is not None and len(out) >= total) or len(items) < 100:
             return out
         page += 1
 
@@ -230,8 +234,8 @@ def my_courses(s, business_type: int) -> list[dict]:
                         "finish": it.get("finishStatus", 0),
                         "kind": "课程" if business_type == 0 else "专题"})
         rc = body.get("recordCount")
-        if not items or (rc is not None and raw >= int(rc)) or (rc is None and raw < page_size):
-            break   # recordCount 缺失: 满页继续翻（审计 低9）
+        if not items or page >= 40 or (rc is not None and raw >= int(rc)) or (rc is None and raw < page_size):
+            break   # recordCount 缺失: 满页继续翻; 页数硬顶防死循环（审计 低9/P2）
         page += 1
     return out
 
@@ -493,9 +497,14 @@ def study_section(s, sec: dict, *, chunk: int, dry_run: bool,
             return False, "嵌套过深，跳过"
         say(f"         ↳ 关联课程 {sec['resource_id']}")
         sub: dict = {}
-        done, total = run_course(s, sec["resource_id"], chunk=chunk,
-                                 dry_run=dry_run, depth=depth + 1, report=sub,
-                                 budget=budget)
+        try:
+            done, total = run_course(s, sec["resource_id"], chunk=chunk,
+                                     dry_run=dry_run, depth=depth + 1, report=sub,
+                                     budget=budget)
+        except QuotaExhausted:
+            # 子课熔断时已提交秒数并入父 stats 后再抛, 不随异常丢弃（审计 P1）
+            stats["submitted"] = stats.get("submitted", 0) + float(sub.get("submitted_sec") or sub.get("submitted") or 0)
+            raise
         # 子课程用掉的秒数也是本次运行的实账，要计进额度闸门（否则会白扣配额）
         stats["submitted"] = stats.get("submitted", 0) + float(sub.get("submitted") or 0)
         stats["sent"] = stats.get("sent", 0) + float(sub.get("sent") or 0)
@@ -546,6 +555,9 @@ def study_section(s, sec: dict, *, chunk: int, dry_run: bool,
         if prev_rem is not None and rem >= prev_rem and prev_step:
             stuck += 1
             if stuck >= 2:
+                # 熔断前落账当前小节实账: 否则已提交秒数随异常丢失, 同日重跑额度偏松（审计 P1）
+                stats["submitted"] = stats.get("submitted", 0) + (accepted or sent)
+                stats["sent"] = stats.get("sent", 0) + sent
                 raise QuotaExhausted("剩余时长连续两轮未下降 —— 当日学时配额已满，请次日再跑")
         else:
             stuck = 0
@@ -634,6 +646,7 @@ def run_course(s, course_id: str, *, chunk: int = 600, dry_run: bool = False,
                                       budget=None if budget is None else budget - used_sec)
         except QuotaExhausted as exc:
             # 熔断时这门课已提交的秒数也要落 report —— 调用方靠它补记本地账本（审计 中2）
+            used_sec += float(st.get("sent") or st.get("submitted") or 0)   # 当前小节实账不丢（审计 P1）
             if report is not None:
                 report.update({"submitted_sec": used_sec, "quota": True})
             say(f"[配额] ⛔ {exc}")
@@ -957,6 +970,7 @@ def run_targets(s, targets: list[tuple[str, str | None]], *, chunk: int, dry_run
                 wait: int) -> dict:
     """依次学完给定目标，并汇总。"""
     stat = {"courses": 0, "done": 0, "total": 0, "failed": 0, "confirmed": 0}
+    local_sec = 0.0                   # 累计本地实账（熔断时托底账本用, 审计 P1）
     for i, (cid, name) in enumerate(targets, 1):
         say(f"\n########## 目标 [{i}/{len(targets)}] {(name or cid)[:40]} ##########")
         rep: dict = {}
@@ -964,6 +978,8 @@ def run_targets(s, targets: list[tuple[str, str | None]], *, chunk: int, dry_run
             done, total = run_course(s, cid, chunk=chunk, dry_run=dry_run,
                                      title=name, report=rep)
         except QuotaExhausted:
+            local_sec += float(rep.get("submitted_sec") or 0)
+            record_today_local(local_sec)      # 熔断时的本地实账也托底今日已学（审计 P1）
             stat["failed"] += 1
             stat["quota"] = True               # 熔断要上报成退出码 3，不能降级成普通失败
             say("[目标] ⛔ 当日配额已满，停止剩余目标")
@@ -973,6 +989,7 @@ def run_targets(s, targets: list[tuple[str, str | None]], *, chunk: int, dry_run
             say(f"[目标] ⚠️ 读取失败：{exc}")
             continue
         stat["courses"] += 1
+        local_sec += float(rep.get("sent") or 0)   # 正常完成的本地实账也累计（熔断托底口径一致）
         stat["done"] += done
         stat["total"] += total
         if rep.get("fail"):
@@ -1218,6 +1235,8 @@ def _main(argv=None) -> int:
 
     try:
         h_now = net_hours(s)[0]
+    except AuthExpired:
+        raise                                  # token 失效: 退出码 2 契约, 不吞成记账失败（审计 P2）
     except Exception as exc:
         h_now = h0                             # 回读失败：按本次开始时的读数记账
         say(f"[学时] 收尾回读失败（{exc}），本次按已知读数记账")

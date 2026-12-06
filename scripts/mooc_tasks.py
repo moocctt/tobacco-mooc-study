@@ -719,7 +719,9 @@ def fetch_class_detail(s: requests.Session, class_id: str) -> dict:
 
 
 def normalize(raw: dict, class_detail: dict | None = None) -> dict:
-    """平台任务 -> tobacco.py 的 import 行。不输出 id，让任务库按 title+class_name 幂等去重。"""
+    """平台任务 -> tobacco.py 的 import 行。
+    输出稳定 id=bt{bt}:{bid}（bid 缺失时回落平台 id）: 同名不同 businessId 的任务
+    不再按 title+class_name 哈希互相合并覆盖（审计 P1/T2 落地）。"""
     name = str(raw.get("name") or "").strip()
     bt = int(raw.get("businessType") or 0)
     kind = BUSINESS_KIND.get(bt, "other")
@@ -765,6 +767,7 @@ def normalize(raw: dict, class_detail: dict | None = None) -> dict:
         parts.append("平台已完成")
 
     return {
+        "id": f"bt{bt}:{bid or raw.get('id', '')}",
         "title": name,
         "kind": kind,
         # 学时归属：班级计集中培训（独立考核，网课学时不能抵扣）
@@ -845,6 +848,10 @@ def build_payload(token: str, scope: str, s: requests.Session | None = None) -> 
             except Exception:
                 detail = None
         row = normalize(r, detail)
+        if scope == "active" and int(r.get("businessType") or 0) == 5 and not detail:
+            # 详情拉取失败: 已结束班级的二次过滤判不了, 至少留痕让调用方可见（审计 P2）
+            note = row.get("notes") or ""
+            row["notes"] = (note + "；" if note else "") + "班级详情读取失败，截止时间未知"
         # 中4: 班级的 endTime/duration 在列表接口恒为 null, scope=active 的时间过滤
         # 只有详情回填后才判得了 —— 二次过滤把已结束的班级排掉（审计发现）
         if scope == "active" and int(r.get("businessType") or 0) == 5 and detail:

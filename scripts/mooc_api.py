@@ -449,8 +449,13 @@ class MoocAuth:
         """
         self._warmup()
         self.wechat_uuid = str(uuidlib.uuid4())
-        r = self.s.post(API + "/createQRCode",
-                        params={"uuid": self.wechat_uuid}, timeout=self.timeout)
+        try:
+            r = self.s.post(API + "/createQRCode",
+                            params={"uuid": self.wechat_uuid}, timeout=self.timeout)
+        except Exception:
+            # 服务端未登记该 uuid: 置空, 不留幽灵 uuid 被轮询/写进卡片（审计 低3）
+            self.wechat_uuid = None
+            raise
         if r.status_code != 200:
             raise RuntimeError(f"createQRCode 失败: {r.status_code} {r.text[:200]}")
         body = r.json()
@@ -533,7 +538,7 @@ class MoocAuth:
             last = {"ok": False, "reason": "rejected", "http_status": resp.status_code,
                     "body": body, "tries": i}
             # 90144 = 该微信未绑定平台账号，重试多少次都一样，直接给可执行的提示
-            ec = str((body or {}).get("errorCode"))
+            ec = str(body.get("errorCode")) if isinstance(body, dict) else ""
             if ec == "90144":
                 last["hint"] = "该微信号尚未绑定平台账号：先在网页端「微信绑定」后再扫码"
                 break

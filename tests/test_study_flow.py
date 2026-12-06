@@ -325,3 +325,21 @@ def test_chunk_lower_bound_clamped_to_30(monkeypatch):
         rc = MS._main(["--course", "假课程", "--chunk", raw])
         assert rc == 0
         assert seen["chunk"] == want, f"--chunk {raw} 应被钳成 {want}"
+
+
+def test_search_courses_pages_when_recordcount_missing(monkeypatch):
+    """recordCount 缺失时满页继续翻; 修复前这里会 NameError（审计 P1 回归锁）。"""
+    full = {"items": [{"id": "x", "name": "课"} for _ in range(20)]}   # 满页无 recordCount
+    empty = {"items": []}
+    # 两类（课程/专题）各自翻 3 页: 满/满/空
+    pages = [full, full, empty, full, full, empty]
+    calls = []
+
+    def fake_req(_s, _method, _path, params=None):
+        calls.append(params)
+        return 200, pages[len(calls) - 1]
+
+    monkeypatch.setattr(MS, "_req", fake_req)
+    out = MS.search_courses(object(), "关键词", page_size=20)
+    assert len(out) == 80
+    assert len(calls) == 6

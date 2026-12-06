@@ -61,8 +61,9 @@ TRANSIENT_ERRORS = ("90101",)
 def _is_transient(detail: dict | None) -> bool:
     """换票失败只是瞬时故障吗？
 
-    90101（会话/key 未登记好）、900001（服务端 5xx 类）以及网络异常都不该把
-    该 openId 永久拉黑 —— 它们跟「微信未绑定平台账号」不同，重扫一次常常就过了。
+    网络异常与 90101（会话/key 未登记好）是瞬时的: 本轮内清掉黑名单, 重跑/换新码可再试。
+    900001/90907（平台限流）不算瞬时 —— 再打只会放大限流, 按 rejected 处理
+    （本轮拉黑 + 通道关闭）, 提示用户稍等再试（审计 低4）。
     """
     if not isinstance(detail, dict):
         return False
@@ -200,6 +201,10 @@ def run(key: str | None, ttl: int, cycles: int, outdir: str,
                         if ex.get("reason") == "rejected":
                             mw._dead_openids.add(d_w["openId"])
                             mw.wechat_uuid = None
+                        elif ex.get("reason") == "network":
+                            # 网络失败不在本轮反复重打同一 openId（与 rejected 拉齐）:
+                            # 置空 uuid, 下轮新码再试（审计 低6）
+                            mw.wechat_uuid = None
                 # ---- 通道二: APP（ma 实例）----
                 if ma.uuid:
                     try:
@@ -233,11 +238,13 @@ def run(key: str | None, ttl: int, cycles: int, outdir: str,
                 log("SESSION_SAVE_ERR", err=str(exc)[:120])
             log("LOGIN_FAST", channel=channel, scanned_after=res.get("scanned_after"),
                 exchange_ms=res.get("exchange_ms"), tries=res.get("tries"))
-            print("LOGIN_OK|" + json.dumps({"channel": channel,
-                                            "scanned_after": res.get("scanned_after"),
-                                            "exchange_ms": res.get("exchange_ms"),
-                                            "token": _token_view(token, full)},
-                                           ensure_ascii=False)[:700], flush=True)
+            payload = json.dumps({"channel": channel,
+                                  "scanned_after": res.get("scanned_after"),
+                                  "exchange_ms": res.get("exchange_ms"),
+                                  "token": _token_view(token, full)},
+                                 ensure_ascii=False)
+            # --full 的契约是完整输出: 截断只会破坏 JSON 并切掉申请的完整 token（审计 中2）
+            print("LOGIN_OK|" + (payload if full else payload[:700]), flush=True)
             print(f"RESULT|ok=True|channel={channel}|cycles={cycle}", flush=True)
             return {"ok": True}
 
@@ -253,7 +260,10 @@ def run(key: str | None, ttl: int, cycles: int, outdir: str,
                         dead.clear()
                     hint = "瞬时失败，本次已跳过，重跑或换码可再试"
                 else:
-                    hint = "换票被拒（如微信未绑定平台账号），本次已跳过，处理后重跑可再试"
+                    body = (detail or {}).get("body") if isinstance(detail, dict) else None
+                    ec = str(body.get("errorCode") or body.get("code") or "") if isinstance(body, dict) else ""
+                    hint = ("触发平台限流，本轮已跳过：稍等片刻再重试" if ec in ("900001", "90907")
+                            else "换票被拒（如微信未绑定平台账号），本次已跳过，处理后重跑可再试")
                 log("EXCHANGE_SKIP", ch=ev.get("ch"), hint=hint)
                 print(f"EXCHANGE_SKIP#{cycle}|ch={ev.get('ch')}|"
                       f"reason={'transient' if transient else 'rejected'}|hint={hint}",

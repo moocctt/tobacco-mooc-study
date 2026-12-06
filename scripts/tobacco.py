@@ -172,7 +172,7 @@ def save_json(path: Path, obj: Any) -> None:
         try:
             path.with_suffix(path.suffix + ".bak").write_text(
                 path.read_text(encoding="utf-8"), encoding="utf-8")
-        except OSError:
+        except (OSError, UnicodeDecodeError):   # 坏文件不再让整个写路径瘫痪（审计 低9）
             pass
     for attempt in range(3):
         try:
@@ -592,13 +592,25 @@ def cmd_task(args: argparse.Namespace) -> int:
                 skipped += 1
                 continue
             try:
-                existing = tasks[index[task_id(str(raw.get("title", "")), str(raw.get("class_name") or raw.get("class") or ""))]] \
-                    if task_id(str(raw.get("title", "")), str(raw.get("class_name") or raw.get("class") or "")) in index else None
+                tid_hint = str(raw.get("id") or "").strip()
+                existing = None
+                if tid_hint and tid_hint in index:
+                    existing = tasks[index[tid_hint]]   # 稳定 id 优先（审计 P1/T2）
+                else:
+                    t_key = task_id(str(raw.get("title", "")), str(raw.get("class_name") or raw.get("class") or ""))
+                    if t_key in index:
+                        existing = tasks[index[t_key]]
                 task = normalize_task(raw, existing)
             except ValueError:
                 skipped += 1
                 continue
-            if task["id"] in index:
+            if existing is not None and task["id"] != existing["id"]:
+                # 旧哈希 id 行原地升级为稳定 id: 同一条任务不产生两行（审计 P1/T2 迁移）
+                pos = index.pop(existing["id"])
+                tasks[pos] = task
+                index[task["id"]] = pos
+                updated += 1
+            elif task["id"] in index:
                 tasks[index[task["id"]]] = task
                 updated += 1
             else:
@@ -1324,8 +1336,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
         else:
             print(text)
     if args.out and args.json:
-        Path(args.out).write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
-        _restrict_permissions(Path(args.out))   # 含 login_url 的计划文件同样收权限（审计 中5）
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)   # json 分支同样补目录创建（审计 低8）
+        out.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        _restrict_permissions(out)   # 含 login_url 的计划文件同样收权限（审计 中5）
     return 0
 
 

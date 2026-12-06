@@ -252,7 +252,7 @@ def derive(rep: dict) -> dict:
         findings.append(f"集中培训未达标，还差 {gap:.2f} 学时；这组只能靠线下培训班补，"
                         f"网络自学超额部分不能抵扣。")
         # 未结业的培训班（含在读）能覆盖多少，再算还差几期
-        pending_classes = [c for c in rep["classes"] if c["status"] != "已结业"]
+        pending_classes = [c for c in rep["classes"] if c["status"] not in ("已结业", "已完成")]
         filled = sum(c["hours"] or 0 for c in pending_classes)
         # 每期规模：取已参加过的班级里最大的，没数据才回退 24（原实现无条件给 24 下限，
         # 会把 8 学时的短训班也按 24 估算，缺口期数被算少）
@@ -1036,6 +1036,26 @@ def svg_stack(segments: list[tuple[int, str]], W: int = 620, H: int = 22) -> str
     return "".join(o)
 
 
+def _train_gap_tail(cls: dict, classes: list[dict], gl: float) -> str:
+    """年报 note-box 尾句: 与 derive() 的三分支口径一致（审计 S8, 替换硬编码「不足一期」）。"""
+    gap = cls.get("缺口")
+    if gap is None or gap <= 0:
+        return "集中培训已达标或平台未设要求学时，无需再报班。"
+    if cls.get("完成率") is None:
+        return "平台未设集中培训要求学时，无法测算缺口期数。"
+    pending = [c for c in classes if c["status"] not in ("已结业", "已完成")]
+    filled = sum(c["hours"] or 0 for c in pending)
+    known = [c["hours"] for c in classes if c["hours"]]
+    per_class = max(known) if known else 24.0
+    left = gap - filled
+    if filled >= gap:
+        return f"已排未结业的培训班共 {filled:.0f} 学时，全部参加后即可达标。"
+    if left < per_class:
+        return (f"覆盖后只剩 {left:.0f} 学时，不足一期常规班次（每期约 {per_class:.0f} 学时），"
+                "需向培训管理部门确认用零散面授补足或结转下年。")
+    return f"还需再补约 {int(-(-left // per_class))} 期常规班次（每期约 {per_class:.0f} 学时）。"
+
+
 def render_html(rep: dict, token: str = "", token_expires: str | None = None) -> str:
     esc = _esc
     m, h = rep["meta"], rep["hours"]
@@ -1304,7 +1324,7 @@ def render_html(rep: dict, token: str = "", token_expires: str | None = None) ->
   <div class="note-box"><strong>达标测算：</strong>现有 {achieved:.0f} 学时 ＋ 在读的《{esc(ongoing[0]['title']) if ongoing else '—'}》
     {ts.get('ongoing_hours', 0):.0f} 学时 ＝ <strong>{gl:.0f} 学时</strong>，
     距 {cls['要求']:.0f} 学时考核线仍差 <strong>{max(0.0, cls['要求'] - gl):.0f} 学时</strong>，
-    不足一期常规班次，需向培训管理部门确认用零散面授补足或结转下年。</div>
+    {_train_gap_tail(cls, rep.get('classes') or [], gl)}</div>
   {foot("train")}
 </section>""")
 

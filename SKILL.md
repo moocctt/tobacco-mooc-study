@@ -38,7 +38,7 @@ $PY scripts/mooc_tasks.py status --json    # 第一道门禁：凭据是否有�
 $PY scripts/mooc_study.py --list           # 任务清单 + 学时缺口
 ```
 
-`$PY` = `python3` 或项目虚拟环境的 python。不必创建 `.env`；可选环境变量：`MOOC_TOKEN`（直接给 token，优先于本地会话）、`TOBACCO_HOME`（数据目录，默认仓库 `data/`）。
+`$PY` = `python3` 或项目虚拟环境的 python。不必创建 `.env`；可选环境变量：`MOOC_TOKEN`（直接给 token，优先于本地会话）。`TOBACCO_HOME` 只影响 `mooc_api.py` / `mooc_study.py` / `tobacco.py` 的数据路径；`mooc_tasks.py` 的登录会话固定写仓库 `data/`，不要用它隔离会话。
 
 ## 登录：扫码优先
 
@@ -89,6 +89,8 @@ $PY scripts/mooc_tasks.py login-password --username <手机号> --password-stdin
 ## 学时与当日额度
 
 `--today` / `--hours` 按**本次实际提交秒数**（`sent` 累计）停止，额度会传到单个小节内部：剩余 90 秒就只提交 90 秒（`--json` 里 `"partial": true`），不会冲爆额度。平台按「小节完成」结算学时，提交 60 秒但小节完成后 `hourSelf` 涨 2.2 学时是平台规则，工具只保证不多提交。
+
+平台 `totalScore` 可能与两组已完成之和不一致，脚本会打印字段含义变化警告。汇报只用 `courseHourResult.totalHour / requireCourseHour` 与 `totalClassHour / requireClassHour` 两组；不要把 `totalScore` 当合计。
 
 `person-courselog` 里的 `studyTotalTime` **不能当学时用**（实测多为 0），读不到非零值就返回「未知」，额度走本地账本。`data/today_used.json` 四个字段：`date` / `base` / `last` / `extra`；`used = max(last-base, extra)`，`--today` 额度 = min(档位容量 − used, 缺口)。
 

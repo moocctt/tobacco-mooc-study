@@ -59,7 +59,6 @@
 | F8 | dry-run / RESULT 机器行 | ✅ | ✅ | ✅ HTTP API |
 | F9 | 心跳 WS（防掉线判定） | ❌ 刻意不做 | ✅ Heartbeat | ✅ ws.ts |
 | F10 | 日历 ICS 导出（必修+脱敏+提醒） | ✅ report --format ics | ✅ --ics <文件> | ✅ /api/calendar.ics（会话内生成） |
-| F10 | 日历订阅发布（GitHub Pages 多用户） | ✅ publish_calendar.sh | ❌（订阅用 main/cli 的产物） | ⚠️ 需外部托管地址 |
 | F11 | 年度报告 | ✅ mooc_annual | ❌ | ❌ |
 | F11 | 线下培训明细 | ✅ mooc_training | ❌ | ❌ |
 | F12 | 多账号隔离 | ✅ | ⚠️ | ⚠️ |

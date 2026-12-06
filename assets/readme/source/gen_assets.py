@@ -146,9 +146,4 @@ open(os.path.join(OUTDIR, "chat-study.svg"), "w", encoding="utf-8").write(gen_ch
         ("user", ["嗯，开始吧"]),
         ("ai", ["学完了，2/2 节：", "（一）OK 1 轮 / 445s", "（二）OK 7 轮 / 4200s", "平台更新完成状态要几分钟，不用重跑。"]),
     ], 420))
-open(os.path.join(OUTDIR, "chat-calendar.svg"), "w", encoding="utf-8").write(gen_chat(
-    "chat-calendar", "必修截止日进日历", [
-        ("user", ["必修课的截止日期提醒我"]),
-        ("ai", ["已生成 1 条必修截止日（课程名已脱敏）：", "YOUR_ACCOUNT.github.io/mooc-calendar/mooc-YOUR_ACCOUNT.ics", "【截止】必修 · 必修任务 #1（还差 56 天）", "手机日历添加订阅即可，提前 3 天提醒。"]),
-    ], 320))
 print("generated:", sorted(os.listdir(OUTDIR)))

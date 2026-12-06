@@ -532,30 +532,16 @@ RESULT|ok=true|mode=course|courses=1|done=3|total=3|failed=0|hours_gained=null
 - 用户在平台上学完后，也可用 `task done --id <ID>` 手工记录。平台状态与本地记录是两套数据，以用户实际看到的为准。
 - 导出交付物：`$PY scripts/tobacco.py report --format md`（`csv` 带 BOM，Excel 可直接打开；
   `ics` 导出日历文件（每个截止日一条全天事件 + 提前 N 天提醒）。
-  **想让手机自动提醒必修截止日**，用订阅而不是一次性导入：
+  `ics` 导出的 .ics 文件可直接导入手机日历，不依赖任何在线仓库或托管地址：
 
   ```bash
-  # 只导必修、提前 7 天提醒；--out 指向你要托管的静态目录
   $PY scripts/tobacco.py report --format ics --required-only --alarm-days 7 \
-      --out <静态目录>/mooc.ics
+      --out out.ics
   ```
 
-  **一条命令发布到 GitHub Pages（含多用户）**：
+  文件里只有标题/学时/普通课程链接；若分享给他人，注意不要包含 `--login-links`
+  生成的带 token 链接。
 
-  ```bash
-  bash scripts/publish_calendar.sh                 # → https://<owner>.github.io/mooc-calendar/mooc-<用户名>.ics
-  CAL_USER=alice bash scripts/publish_calendar.sh  # 另一个用户，同仓库不同文件
-  CAL_REPO=alice/mooc-calendar bash scripts/publish_calendar.sh  # 各自 fork，完全隔离
-  # 脚本内部用 $PY 调 Python；用 PY=/path/to/python3 可指定解释器
-  ```
-
-  文件名按 `CAL_USER`（默认取 git user.name）生成，**每个用户一个地址，互不覆盖**；
-  地址的 owner 取自 `CAL_REPO`，所以 fork 后自动变成 `<你的账号>.github.io/…`。
-  订阅仓库是公开的，因此脚本默认 `--mask-titles`（课程名换成「必修任务 #n」）；
-  内容不敏感时用 `MASK_TITLES=0` 保留课程名。
-
-  订阅要**每天重新生成**才准（截止日与剩余天数会变），配 crontab 每天跑一次即可。
-  文件里只有标题/学时/普通课程链接——**不要**把 `--login-links` 生成的带 token 链接放进公开位置。
 - 用户提到"每天提醒我"时，可创建定时自动化：每次运行采集、输出当天计划。注意 token 只有 4 小时有效，自动化里要包含重新登录或提示用户扫码，创建前先确认时间与推送方式。
 
 ## 阶段 5 · 年度学习报告

@@ -1355,12 +1355,11 @@ def render_ics(tasks: list[dict], today: date | None = None,
                mask_titles: bool = False) -> str:
     """把任务截止日导出成 iCalendar：截止日全天事件 + 提前 N 天提醒。
 
-    平台不提供日历订阅，学员只能自己记截止日。文件放进任何静态地址（GitHub Pages、
-    内网静态站）后，手机日历用「添加日历订阅」填该 https 地址即可定期自动刷新。
+    导出 .ics 文件后可直接导入手机日历；不依赖任何在线仓库或托管地址。
 
     注意：文件里只有任务标题/学时/普通课程链接，**不要**把带 access_token 的
-    直达链接写进这里——订阅地址通常是公开的。订阅仓库公开时用 mask_titles=True，
-    把课程名替换成「必修任务 #n」，避免学习内容外泄。
+    直达链接写进这里——若分享给他人，可用 mask_titles=True 把课程名
+    替换成「必修任务 #n」，避免学习内容外泄。
     """
     now = today or date.today()
     stamp = now.strftime("%Y%m%d") + "T000000Z"
@@ -1372,7 +1371,7 @@ def render_ics(tasks: list[dict], today: date | None = None,
         if not dl:
             continue                                  # 没有截止日的事件没有意义
         if required_only and not t.get("required"):
-            continue                                  # 日历订阅只要必修
+            continue                                  # 本地日历只关心必修
         if t.get("status") == "done":
             continue                                  # 已完成的不该继续提醒
         n += 1
@@ -1437,7 +1436,7 @@ def cmd_report(args: argparse.Namespace) -> int:
         alarm = f"提前 {args.alarm_days} 天提醒" if args.alarm_days > 0 else "不提醒"
         print(f"已导出 {n} 个{scope}任务的截止日到 {out}（{alarm}）")
         print("订阅做法：把该文件放到能公网/内网访问的静态地址（GitHub Pages、内网静态站等），"
-              "手机日历里「添加日历订阅」填该地址即可定期自动刷新；"
+              "把该文件导入手机日历即可；"
               "文件只含标题/学时/普通课程链接，切勿把带 access_token 的直达链接写进公开位置。")
         return 0
     if args.format == "csv":
@@ -1529,13 +1528,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("report", help="导出任务清单")
     r.add_argument("--format", choices=["md", "csv", "ics"], default="md",
-                   help="ics = iCalendar 日历文件（可导入，也可托管后给手机日历订阅）")
+                   help="ics = iCalendar 日历文件（导入手机日历即可，无需托管）")
     r.add_argument("--required-only", action="store_true",
-                   help="ics 时只导出必修任务（日历订阅通常只关心必修）")
+                   help="ics 时只导出必修任务（本地日历通常只关心必修）")
     r.add_argument("--alarm-days", type=int, default=3, metavar="N",
                    help="ics 时提前几天提醒，0 = 不提醒（默认 3）")
     r.add_argument("--mask-titles", action="store_true",
-                   help="ics 时把课程名替换成「必修任务 #n」（订阅仓库公开时用）")
+                   help="ics 时把课程名替换成「必修任务 #n」（分享给他人时用）")
     r.add_argument("--out")
     r.set_defaults(func=cmd_report)
     return p

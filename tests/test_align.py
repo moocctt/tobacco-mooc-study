@@ -34,7 +34,7 @@ def test_today_used_records_and_resets(tmp_path, monkeypatch):
     st.record_today_used(None)
     st.record_today_used(0)
     assert abs(st.today_used() - 1.2) < 1e-9
-    (tmp_path / "today_used.json").write_text(
+    st._today_used_path().write_text(          # 账本已按账号分文件（审计 中4）, 经路径函数取名
         json.dumps({"date": "2020-01-01", "used": 9}), encoding="utf-8")
     assert st.today_used() == 0.0                   # 跨日归零
 

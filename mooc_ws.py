@@ -37,6 +37,7 @@ class WSClient:
         self.timeout = timeout
         self.sock = None
         self.buf = b""
+        self._consumed = 0               # recv() 每轮清零: 超时时 >0 即半帧残留
         self._connect()
 
     # ------------------------------------------------------------ 握手
@@ -105,11 +106,13 @@ class WSClient:
             if not chunk:
                 raise WSClosed("连接被关闭")
             self.buf += chunk
+            self._consumed += len(chunk)     # 本轮从 socket 消费的字节数（超时定位用）
         out, self.buf = self.buf[:n], self.buf[n:]
         return out
 
     def recv(self):
         """返回 (opcode, payload bytes); 遇到 PING 自动回 PONG 后继续读。"""
+        self._consumed = 0                   # 每轮清零: 超时时 >0 即表示发生在半帧中
         while True:
             b1, b2 = self._recv_exact(2)
             opcode = b1 & 0x0F
@@ -138,9 +141,12 @@ class WSClient:
         try:
             op, data = self.recv()
         except socket.timeout:
-            # 半帧残留会让后续帧解析错位: 超时即弃连接, 交由上层重连（审计 中5）
+            if not self._consumed and not self.buf:
+                raise                        # 纯空闲超时（未消费任何字节）: 交上层按节奏处理
+            # 半帧残留（帧头/部分载荷已消费, 后续字节仍会在流中）会让帧解析错位:
+            # 弃连接, 交由上层重连（审计 中5）
             self.buf = b""
-            raise WSClosed("收帧超时")
+            raise WSClosed("收帧超时(半帧残留)") from None
         return data.decode("utf-8", "replace")
 
     def close(self):

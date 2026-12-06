@@ -119,7 +119,7 @@ def test_hours_text_counts_line_only_with_counts():
 
 # ---------------------------------------------------------------- 排序键
 
-def test_sort_modes_are_stable_total_orders():
+def test_sort_modes_handle_missing_fields_deterministically():
     """四种排序键都是纯函数: 缺字段的行也能排序 (None/缺键不抛 TypeError)。"""
     rows = [
         {"name": "A", "required": "必修", "state": "学习中",
@@ -131,3 +131,8 @@ def test_sort_modes_are_stable_total_orders():
     for _label, key in mooc_tui.SORT_MODES:
         once = sorted(rows, key=key)
         assert sorted(rows, key=key) == once          # 确定性: 同输入同输出
+    # 排序语义抽查（原断言为恒真式, 不测任何语义——审计 P2）:
+    # 必修优先模式必须把必修行 A 排在选修 B 与缺字段行之前
+    required_first = dict(mooc_tui.SORT_MODES)["必修优先 (未完成在前·推送时间倒序)"]
+    ordered = sorted(rows, key=required_first)
+    assert ordered[0]["name"] == "A"

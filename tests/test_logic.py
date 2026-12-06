@@ -12,6 +12,12 @@ from mooc_auto_study import QuotaExhausted
 from mooc_tui import SORT_MODES, disp_width, fit_text
 
 
+@pytest.fixture(autouse=True)
+def _isolate_today_ledger(monkeypatch, tmp_path):
+    """账本写入隔离: run_hours 用例不得污染开发者当日真实账本（审计 P1）。"""
+    monkeypatch.setenv("TOBACCO_HOME", str(tmp_path))
+
+
 # ---------------------------------------------------------------- token 过期
 
 def _tok(**kw):

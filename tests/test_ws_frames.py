@@ -229,13 +229,21 @@ def test_recv_text_decodes_utf8_with_replacement():
 
 
 def test_recv_text_timeout_clears_buf_and_raises():
-    """审计 中5: 收帧超时必须清空半帧残留并抛 WSClosed, 让上层重连。"""
+    """审计 中5: 半帧超时必须清空残留并抛 WSClosed, 让上层重连。"""
     f = frame(0x1, b"never-completes")
     c, fake = make_client([f[:2], TIMEOUT])
     with raises(WSClosed, match="收帧超时"):
         c.recv_text(timeout=1)
     assert c.buf == b""                              # 半帧残留必须清掉
     assert fake.timeout == 1
+
+
+def test_recv_text_idle_timeout_propagates():
+    """审计 中5 收尾: 纯空闲超时（未消费任何字节）交上层按节奏处理, 不弃连接。"""
+    c, fake = make_client([TIMEOUT])
+    with raises(TimeoutError):
+        c.recv_text(timeout=1)
+    assert c.buf == b""
 
 
 # ---------------------------------------------------------------- 帧发送

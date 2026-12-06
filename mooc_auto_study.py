@@ -88,7 +88,10 @@ def _today_used_path():
     home = os.environ.get("TOBACCO_HOME")
     # 不再往上跳一级: 旧写法把账本放到仓库外层, 多个 worktree 会互相覆盖
     base = Path(home) if home else Path(__file__).resolve().parent / "data"
-    return base / "today_used.json"
+    from mooc_client import get_user
+    user = get_user() or "default"
+    safe = "".join(ch if ch.isalnum() or ch in "-_@" else "_" for ch in str(user))
+    return base / f"today_used.{safe}.json"
 
 def _today_ledger() -> dict:
     import json
@@ -111,8 +114,8 @@ def today_used(hour_self: float | None = None) -> float:
 
 def record_today_hours(hour_self: float, session_base: float | None = None) -> None:
     """用平台 hourSelf 落账：当天首次以（学习前读数 或 现值）为基准，之后只更新现值。"""
-    if hour_self is None or float(hour_self) <= 0:
-        return
+    if hour_self is None:
+        return   # hour_self=0 也允许注册基线（首用账号）, 只拒 None
     today = cn_today().isoformat()
     obj = _today_ledger()
     legacy = (float(obj.get("used") or 0)
@@ -286,8 +289,10 @@ class Heartbeat(threading.Thread):
                     while time.time() < deadline and not self.stop_flag.is_set():
                         try:
                             msg = ws.recv_text(timeout=max(0.5, deadline - time.time()))
+                        except WSClosed:
+                            raise            # 真断连/半帧失步: 交外层重连
                         except Exception:
-                            break
+                            break            # 纯空闲超时: 到点发 PING, 连接不动
                         if msg == "timeExpand_":
                             pass
                         if msg in ("otherClientStudy", "multipleClientStudy"):
@@ -601,6 +606,11 @@ class StudyBot:
             return False, (f"[dry-run] 剩余 {rem}s | {TYPE_NAME.get(stype, stype)}"
                            f"{' | ' + audio_note if audio_note else ''}")
 
+        if budget is not None and budget <= 1:
+            # 额度已在前面小节用尽: 不再白建服务端日志, 直接半节收工（审计 中: 预算前置）
+            stats["submitted"] = 0
+            stats["partial"] = True
+            return True, "本次学时额度已用尽（本节未开始, 留待下次）"
         total = None
         session_uuid = str(uuid.uuid4()) if library else None
         rounds = 0
@@ -750,16 +760,25 @@ class StudyBot:
         if back and not self.dry_run and not sync_only:
             self.say(f"\n[修复] {len(back)} 个本次已处理的小节回退到未完成，重新 settle")
             for s in back:
-                if s["type"] == NESTED_TYPE:
-                    good = self.settle_nested(course_id, s["resource_id"], s["section_id"],
-                                              confirm=self.nest_confirm)
-                else:
-                    st: dict = {}
-                    good, _ = self.fake_section(s, depth=depth, parent_course_id=course_id,
-                                                course_id=course_id, library=library,
-                                                budget=None if budget is None else max(0.0, budget - used_sec),
-                                                stats=st)
-                    used_sec += float(st.get("submitted") or st.get("sent") or 0)
+                try:
+                    if s["type"] == NESTED_TYPE:
+                        good = self.settle_nested(course_id, s["resource_id"], s["section_id"],
+                                                  confirm=self.nest_confirm)
+                    else:
+                        st: dict = {}
+                        good, _ = self.fake_section(s, depth=depth, parent_course_id=course_id,
+                                                    course_id=course_id, library=library,
+                                                    budget=None if budget is None else max(0.0, budget - used_sec),
+                                                    stats=st)
+                        used_sec += float(st.get("submitted") or 0)
+                        if st.get("partial"):
+                            partial = True
+                except (BotStopped, QuotaExhausted):
+                    raise
+                except Exception as e:
+                    # 修复段异常不能炸出 run_course：漏计已提交秒数会让配额重复给额度
+                    self.say(f"[修复] ⏳ {s['name'][:30]} 异常 {type(e).__name__}: {e}")
+                    continue
                 self.say(f"         {'✅' if good else '⏳'} {s['name'][:30]}")
             try:
                 secs2 = snapshot()
@@ -909,8 +928,13 @@ class StudyBot:
                 "page": page, "pageSize": 100})
             items = (body or {}).get("items") or []
             out.extend(items)
-            total = int((body or {}).get("recordCount") or 0)
-            if not items or len(out) >= total:
+            total = (body or {}).get("recordCount")
+            if not items:
+                return out
+            if isinstance(total, int):
+                if len(out) >= total:
+                    return out
+            elif len(items) < 100:   # recordCount 缺失/改名: 才用页满启发式续页
                 return out
             page += 1
 
@@ -934,8 +958,13 @@ class StudyBot:
                     out.append({"id": cid, "name": it.get("name") or "", "kind": kind_name,
                                 "courseHour": it.get("courseHour") or 0,
                                 "visits": it.get("visits") or 0})
-                total = (body or {}).get("recordCount") or 0
-                if not items or page * page_size >= total:
+                total = (body or {}).get("recordCount")
+                if not items:
+                    break
+                if isinstance(total, int):
+                    if page * page_size >= total:
+                        break
+                elif len(items) < page_size:   # recordCount 缺失: 按页满启发式续页
                     break
                 page += 1
         return out
@@ -1139,8 +1168,7 @@ class StudyBot:
         (注意 requireClassHour=90 是另一口径, 不是网络自学的线)。
         target='auto' 时自动补齐 requireCourseHour - hourSelf 的差额。
         """
-        saved_wait, self.wait_sync = self.wait_sync, 0   # 批量跑共享复核预算, 不逐课空等（审计 中3）
-        info = self.hours_self()
+        info = self.hours_self()   # wait_sync 清零移入下方 try（finally 恢复）, 清零前失败不污染状态
         base = float(info.get("hourSelf") or 0)
         req = float(info.get("requireCourseHour") or 0)
         req_class = info.get("requireClassHour")
@@ -1167,6 +1195,7 @@ class StudyBot:
             # 同日重跑 --today 会把已学过的量再给一遍
             record_today_hours(base, session_base=base)
         try:
+            saved_wait, self.wait_sync = self.wait_sync, 0   # 批量跑共享复核预算, 不逐课空等; finally 恢复
             for i, t in enumerate(items, 1):
                 if budget - local_sec <= 1:
                     self.say("[学时] 本次学时额度已用满, 停止处理")
@@ -1211,11 +1240,12 @@ class StudyBot:
                     hour_now = float(self.hours_self().get("hourSelf") or 0)
                 except Exception as e:
                     self.say(f"[今日] 收尾读数失败（{type(e).__name__}: {e}）, 用最后已知读数落账")
-                    hour_now = float(last_known or 0)
+                    hour_now = max(float(last_known or 0), base + local_sec / 3600.0)
                 try:
                     record_today_hours(hour_now, session_base=base)
                 except Exception as e:
                     self.say(f"[今日] 落账失败（{type(e).__name__}: {e}）, 不影响已上报时长")
+            self.wait_sync = saved_wait   # 任何退出路径都恢复复核等待预算
         self.say(f"[学时] 未完成任务全部刷完, 累计 +{gained:.2f}/{target} 学时"
               f" (新任务可能明天才出现)")
 

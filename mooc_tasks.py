@@ -39,8 +39,13 @@ def list_tasks():
                   params={"page": page, "pageSize": 50, "status": "", "filterAuthExam": 1})
         its = out.get("items") or []
         items += its
-        total = out.get("recordCount", 0)
-        if not its or len(items) >= total:
+        total = out.get("recordCount")
+        if not its:
+            break
+        if isinstance(total, int):
+            if len(items) >= total:
+                break
+        elif len(its) < 50:      # recordCount 缺失/改名: 才用页满启发式续页, 防静默截断
             break
         page += 1
     # 按 businessId 去重 (任务列表有重复返回)
@@ -85,7 +90,7 @@ def print_subject(det, chapters):
             prog = sec.get("progress") or {}
             fin = prog.get("finishStatus", 0)
             mark = {2: "✅", 1: "🔷"}.get(fin, "  ")
-            done_n += fin == 2
+            done_n += fin in (2, 4)
             all_n += 1
             # 小节可能内嵌课程信息
             ci = sec.get("courseInfo") or {}

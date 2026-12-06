@@ -37,6 +37,7 @@ import os
 import re
 import secrets
 import shutil
+import threading
 import sys
 import time
 import uuid as uuidlib
@@ -339,7 +340,7 @@ def _write_token(data, path, source=None):
     if source:
         data["token_source"] = source
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = f"{path}.{os.getpid()}.tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path)
@@ -484,11 +485,12 @@ def qr_ascii_stack(png_a, png_b, max_width=33, label_a="APP", label_b="微信"):
 
 
 def qr_login(kind="app", user=None, ttl=55, cycles=3, interval=2.0,
-             on_qr=None, save_dir=None, session=None, on_error=None):
+             on_qr=None, save_dir=None, session=None, on_error=None, stop=None):
     """扫码登录（kind: app=APP 扫一扫 / wechat=微信扫一扫），返回 (token, 账号key)。
 
     二维码约 55 秒失效，且两种通道都不给过期信号（未扫永远返回空），只能按 ttl
     本地计时换新码。on_qr(cycle, png, uid) 每轮回调一次，用于展示新码。
+    stop: threading.Event，置位后尽快返回 (None, None)——双通道时另一路成功即收手。
     """
     if kind not in ("app", "wechat"):
         raise ValueError("kind 只能是 app 或 wechat")
@@ -496,11 +498,15 @@ def qr_login(kind="app", user=None, ttl=55, cycles=3, interval=2.0,
     s = session or requests.Session()
     s.trust_env = False
     for cycle in range(1, cycles + 1):
+        if stop is not None and stop.is_set():
+            return None, None
         uid, png = _qr_issue(s, kind, save_dir)
         if on_qr:
             on_qr(cycle, png, uid)
         deadline = time.time() + ttl
         while time.time() < deadline:
+            if stop is not None and stop.is_set():
+                return None, None
             try:
                 tok = _qr_check(s, kind, uid, key, on_error)
             except QRLoginError:
@@ -511,16 +517,18 @@ def qr_login(kind="app", user=None, ttl=55, cycles=3, interval=2.0,
     raise RuntimeError(f"扫码登录超时（{cycles} 张码都未扫）：重新运行即可")
 
 
-def qr_login_both(user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None):
+def qr_login_both(user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None,
+                  stop=None):
     """同时跑 APP 与微信两路扫码，任一成功即返回 (token, 账号key, 成功通道)。
 
     两路各自换码/轮询；on_qr(kind, cycle, png, uid) 分别回调，便于并排展示。
     一路失败不影响另一路（最终两路都失败才抛错）。
+    stop: 外部可传入 Event 用于中止（用户 Esc/退出）；内部成功后也会置位。
     """
     import threading
 
     result: dict = {}
-    stop = threading.Event()
+    stop = stop or threading.Event()
 
     def worker(kind):
         def cb(cycle, png, uid):
@@ -529,8 +537,9 @@ def qr_login_both(user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_erro
         try:
             tok, key = qr_login(kind, user=user, ttl=ttl, cycles=cycles,
                                 interval=interval, on_qr=cb,
-                                on_error=(lambda msg: on_error(kind, msg)) if on_error else None)
-            if not stop.is_set():
+                                on_error=(lambda msg: on_error(kind, msg)) if on_error else None,
+                                stop=stop)
+            if tok and not stop.is_set():
                 result.update(tok=tok, key=key, kind=kind)
                 stop.set()                    # 一路成功，另一路尽快收手
         except BaseException as e:            # noqa: BLE001 - 记录后由主线程汇总

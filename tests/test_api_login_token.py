@@ -147,7 +147,7 @@ def test_qr_login_qr_error_propagates_immediately(token_dir, monkeypatch):
 # ---------------------------------------------------------------- 双通道汇合
 
 def test_qr_login_both_first_success_wins(token_dir, monkeypatch):
-    def fake(kind, user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None):
+    def fake(kind, user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None, stop=None):
         if kind == "app":
             return {"access_token": "a", "userid": "7"}, "7"
         raise RuntimeError("wechat down")
@@ -158,7 +158,7 @@ def test_qr_login_both_first_success_wins(token_dir, monkeypatch):
 
 
 def test_qr_login_both_aggregates_both_errors(token_dir, monkeypatch):
-    def fake(kind, user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None):
+    def fake(kind, user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None, stop=None):
         raise RuntimeError(f"{kind} 挂了")
 
     monkeypatch.setattr(m, "qr_login", fake)
@@ -169,7 +169,7 @@ def test_qr_login_both_aggregates_both_errors(token_dir, monkeypatch):
 
 def test_qr_login_both_on_qr_carries_channel_side(token_dir, monkeypatch):
     """两路都失败时各自回调一次, on_qr 收到的序号能区分通道。"""
-    def fake(kind, user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None):
+    def fake(kind, user=None, ttl=55, cycles=3, interval=2.0, on_qr=None, on_error=None, stop=None):
         if on_qr:
             on_qr(1, b"PNG", "uid-1")       # qr_login 的回调签名: (cycle, png, uid)
         raise RuntimeError(f"{kind} 挂了")

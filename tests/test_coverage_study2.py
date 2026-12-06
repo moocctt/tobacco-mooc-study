@@ -5,6 +5,12 @@ import pytest
 import mooc_auto_study as st
 
 
+@pytest.fixture(autouse=True)
+def _isolate_today_ledger(monkeypatch, tmp_path):
+    """账本写入隔离: run_hours 用例不得污染开发者当日真实账本（审计 P1）。"""
+    monkeypatch.setenv("TOBACCO_HOME", str(tmp_path))
+
+
 def _bot(**kw):
     kw.setdefault("dry_run", True)
     kw.setdefault("wait_sync", 0)      # 收尾轮询会忙等 1200s，测试里关掉
@@ -162,6 +168,26 @@ def test_hours_self_returns_body(monkeypatch):
     b._req = lambda *a, **k: (200, None)
     with pytest.raises(RuntimeError):
         b.hours_self()   # 非账本响应不再按 0 处理（审计 中7: 误报已达标）
+
+
+def test_run_hours_wires_budget_report_and_restores_wait_sync():
+    """run_hours↔run_course 的 budget/report 接线 + wait_sync 必须恢复（审计 P1）。"""
+    bot = _bot(dry_run=True)
+    bot.wait_sync = 600
+    bot.hours_self = lambda: {"hourSelf": 10.0, "requireCourseHour": 12.0}
+    bot.undone_tasks = lambda: [
+        {"name": "任务", "businessId": "T1", "businessType": 2, "status": 1, "startTime": 0}]
+    seen = {}
+
+    def fake_run(cid, budget=None, report=None, **kw):
+        seen["budget"], seen["report"] = budget, report
+        report.update({"ok": 1, "fail": 0, "submitted": 900, "partial": False})
+
+    bot.run_course = fake_run
+    bot.run_hours("2.0")
+    assert seen["budget"] and seen["budget"] > 0
+    assert seen["report"] is not None
+    assert bot.wait_sync == 600   # run_hours 结束必须恢复复核等待预算
 
 
 def test_resolve_course_variants(monkeypatch):

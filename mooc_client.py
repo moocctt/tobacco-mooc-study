@@ -77,7 +77,7 @@ def _load():
 
 def _save(tok):
     tok["login_time"] = time.time()
-    tmp = f"{_token_file()}.{os.getpid()}.tmp"
+    tmp = f"{_token_file()}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(tok, f, ensure_ascii=False, indent=2)
     os.replace(tmp, _token_file())
@@ -110,33 +110,21 @@ def describe_source(tok) -> str:
     return SOURCE_HINT.get(src, f"未知（{src}）")
 
 
+_relogin_lock = threading.Lock()
+
+
 def fresh_token(force=False):
     """返回可用 token dict; 必要时按当前账号自动重登。"""
+    global _SOURCE_LOGGED
     tok = _load()
     if force or token_expired(tok):
-        print("[凭证] 过期/无效, 自动重新登录 ...")
-        if CURRENT_USER and CURRENT_USER != "default":
-            # 非默认账号只能用它自己的账密；否则会把 default 的 token 存到它名下（串号）
-            if not m.account_has_password(CURRENT_USER):
-                raise SystemExit(f"账号 {CURRENT_USER} 没有保存账密（扫码登录的账号），"
-                                 "token 已过期。推荐改用账密登录（有效期 30 天）："
-                                 "在 .env 写 MOOC_USER / MOOC_PWD，或 "
-                                 "`python mooc_api_login.py <用户名> <密码>`；"
-                                 "临时兜底可扫码：TUI 按 Q / `python mooc_api_login.py qr`")
-            u, p = next((a["username"], a["password"])
-                        for a in m._all_accounts() if a["key"] == CURRENT_USER)
-        else:
-            u, p = m.account_credentials(None)
-        if not (u and p):
-            # 扫码登录的账号没有账密可续期, 只能重新扫码
-            raise SystemExit(f"账号 {get_user()} 没有保存账密。优先用账密登录"
-                             "（有效期 30 天）：.env 写 MOOC_USER / MOOC_PWD，或 "
-                             "`python mooc_api_login.py <用户名> <密码>`；"
-                             "临时兜底可扫码：TUI 按 Q / `python mooc_api_login.py qr`")
-        tok = m.login(u, p, user=CURRENT_USER)   # 内部已写对应 token 文件
-        _save(tok)                                # 补记 login_time
-        print("[凭证] 重新登录成功")
-    global _SOURCE_LOGGED
+        # 双 401 并发只重登一次: 平台单会话互顶, 连登两次必有一个作废（审计 低3）
+        with _relogin_lock:
+            tok = _load()
+            if not (force or token_expired(tok)):
+                pass                     # 拿到锁后发现别的线程已续期, 直接用
+            else:
+                tok = _relogin_unlocked()
     if tok and not _SOURCE_LOGGED:
         print(f"[会话] 来源 {describe_source(tok)}；平台按端单会话"
               f"（enableUnique=1），学习期间别在同端 App/网页里同时操作，否则会互相顶下线")
@@ -146,6 +134,36 @@ def fresh_token(force=False):
         if dn:
             tok["display_name"] = dn
             _save(tok)
+    return tok
+
+
+def _relogin_unlocked():
+    """重登主体（调用方必须已持有 _relogin_lock）。"""
+    print("[凭证] 过期/无效, 自动重新登录 ...")
+    if CURRENT_USER and CURRENT_USER != "default":
+        # 非默认账号只能用它自己的账密；否则会把 default 的 token 存到它名下（串号）
+        if not m.account_has_password(CURRENT_USER):
+            raise SystemExit(f"账号 {CURRENT_USER} 没有保存账密（扫码登录的账号），"
+                             "token 已过期。推荐改用账密登录（有效期 30 天）："
+                             "在 .env 写 MOOC_USER / MOOC_PWD，或 "
+                             "`python mooc_api_login.py <用户名> <密码>`；"
+                             "临时兜底可扫码：TUI 按 Q / `python mooc_api_login.py qr`")
+        acct = next((a for a in m._all_accounts() if a["key"] == CURRENT_USER), None)
+        if acct is None:
+            raise SystemExit(f"账号 {CURRENT_USER} 已不存在于 accounts.json, "
+                             "无法自动续期——请重新登录或删除该账号")
+        u, p = acct["username"], acct["password"]
+    else:
+        u, p = m.account_credentials(None)
+    if not (u and p):
+        # 扫码登录的账号没有账密可续期, 只能重新扫码
+        raise SystemExit(f"账号 {get_user()} 没有保存账密。优先用账密登录"
+                         "（有效期 30 天）：.env 写 MOOC_USER / MOOC_PWD，或 "
+                         "`python mooc_api_login.py <用户名> <密码>`；"
+                         "临时兜底可扫码：TUI 按 Q / `python mooc_api_login.py qr`")
+    tok = m.login(u, p, user=CURRENT_USER)   # 内部已写对应 token 文件
+    _save(tok)                                # 补记 login_time
+    print("[凭证] 重新登录成功")
     return tok
 
 
@@ -168,22 +186,25 @@ def api(method, path, params=None, json_body=None, data=None, _retry=True):
     tok = fresh_token()
     s = requests.Session()
     s.trust_env = False
-    r = s.request(method.upper(), url, params=params, json=json_body, data=data,
-                  headers=_headers(tok), timeout=25)
-
-    need_refresh = (r.status_code == 401)
-    if not need_refresh and "json" in r.headers.get("content-type", ""):
-        try:
-            body = r.json()
-            if isinstance(body, dict) and body.get("errorCode") in AUTH_ERROR_CODES:
-                need_refresh = True
-        except Exception:
-            pass
-
-    if need_refresh and _retry:
-        tok = fresh_token(force=True)
+    try:
         r = s.request(method.upper(), url, params=params, json=json_body, data=data,
                       headers=_headers(tok), timeout=25)
+
+        need_refresh = (r.status_code == 401)
+        if not need_refresh and "json" in r.headers.get("content-type", ""):
+            try:
+                body = r.json()
+                if isinstance(body, dict) and body.get("errorCode") in AUTH_ERROR_CODES:
+                    need_refresh = True
+            except Exception:
+                pass
+
+        if need_refresh and _retry:
+            tok = fresh_token(force=True)
+            r = s.request(method.upper(), url, params=params, json=json_body, data=data,
+                          headers=_headers(tok), timeout=25)
+    finally:
+        s.close()   # 库内循环调用频繁建 Session: 显式释放连接池（审计 低4）
 
     if "json" in r.headers.get("content-type", ""):
         try:

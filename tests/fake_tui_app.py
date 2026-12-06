@@ -26,7 +26,7 @@ def fake_fresh(force=False):
             "expires_in": 2592000, "login_time": time.time()}
 
 
-def fake_qr_login_both(ttl=55, cycles=3, on_qr=None, on_error=None):
+def fake_qr_login_both(ttl=55, cycles=3, on_qr=None, on_error=None, stop=None):
     """假两路取码：立刻给出 APP/微信两张假 png，然后返回登录成功。"""
     png = b"\x89PNG-fake-e2e"
     for cycle in (1, 2):

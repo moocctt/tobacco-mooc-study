@@ -141,12 +141,17 @@ def _say_via(app, log_id="#log"):
         text = " ".join(str(x) for x in a)
         def _write():
             # 查询与写入必须都在 UI 线程回调体里完成: App 退出/组件树重建时
-            # query_one 会抛 NoMatches, 在 worker 线程里抛出去会被当成任务异常
+            # query_one 会抛 NoMatches；吞掉的同时退写内存缓冲, 日志不无声丢失（审计 低1）
             try:
                 app.query_one(log_id, RichLog).write(_styled(text))
             except Exception:
-                pass
-        app.call_from_thread(_write)
+                buf = getattr(app, "_log_buffer", None)
+                if buf is not None:
+                    buf.append(text)
+        try:
+            app.call_from_thread(_write)
+        except Exception:
+            pass
     return say
 
 
@@ -240,10 +245,18 @@ class QRScreen(ModalScreen[None]):
         self.paint()
 
     def action_dismiss_screen(self) -> None:
+        # 用户主动放弃: 双路轮询尽快收手 + busy 立即复位（审计 中6）
         try:
-            self.dismiss()      # 后台仍继续等扫码，只是关掉这一屏
+            app = self.app
+            app._qr_aborted = True
+            if app._qr_stop is not None:
+                app._qr_stop.set()
+            app._qr_finish()
         except Exception:
-            pass                # 已关闭（成功/超时先关过）时忽略
+            try:
+                self.dismiss()
+            except Exception:
+                pass
 
     def update_pngs(self, pngs: dict, note: str = "", paths: dict | None = None) -> None:
         self.pngs = dict(pngs)
@@ -391,7 +404,10 @@ class SectionScreen(Screen):
             self.app.call_from_thread(self._fill, None, str(e))
 
     def _fill(self, secs, err=None):
-        t = self.query_one("#sec-table", DataTable)
+        try:
+            t = self.query_one("#sec-table", DataTable)
+        except Exception:
+            return          # 详情屏已被 Esc 关掉: 迟到的回调不再刷屏报错（审计 低5）
         list_name = "小节列表" if self.depth == 0 else "视频列表"
         hint = ("回车进入关联课程的 视频列表" if self.depth == 0
                 else "已是最底层 (视频列表)")
@@ -537,6 +553,9 @@ class StudyTUI(App):
         self._qr_paths = {}              # {"app": /path/mooc-qr-app.png, ...}
         self._log_buffer = []            # 最近日志（详情屏进入时回填）
         self._qr_screen = None            # 全屏二维码页
+        self._bot_lock = threading.Lock()  # _ensure_bot 双重检查锁（必须构造期创建, 懒初始化本身有竞态）
+        self._qr_stop = None              # QR 双路轮询的中止信号（threading.Event）
+        self._qr_aborted = False          # 用户 Esc 关屏后置位: 迟到的登录成功不再生效
         mooc_client.set_user(resolve_user(user))
         self.user = mooc_client.get_user()
 
@@ -747,8 +766,6 @@ class StudyTUI(App):
                                  user=self._display_user()))
 
     def _ensure_bot(self):
-        if not hasattr(self, "_bot_lock"):
-            self._bot_lock = threading.Lock()
         with self._bot_lock:
             if self.bot is None:
                 self.bot = StudyBot(verbose=True, dry_run=self.dry_run,
@@ -829,6 +846,8 @@ class StudyTUI(App):
                 self.workers.cancel_group(self, "ops")
             except Exception:
                 pass
+        if self._qr_stop is not None:
+            self._qr_stop.set()      # daemon 线程停不了, 但能让轮询尽快退出（审计 低7）
         try:
             self.workers.cancel_group(self, "default")   # QR 扫码 worker 在默认组, 也要停
         except Exception:
@@ -964,12 +983,20 @@ class StudyTUI(App):
                     got = float(info.get("hourSelf") or 0)
                     need = float(info.get("requireCourseHour") or 0)
             except (Exception, SystemExit) as e:
-                self.call_from_thread(self.log_write, f"[今日] 学时读取失败 {e}")
-            self.call_from_thread(self._today_apply, got, need, cap, prof)
+                # 读数失败不能按 0 继续算缺口——那会把「读不到」误报成「已达标」（审计 中2）
+                self.call_from_thread(self.log_write,
+                                      f"[今日] 学时读取失败, 无法计算今日缺口: {e}")
+                return
+            self.call_from_thread(self._today_apply, got, need, cap, prof,
+                                  mooc_client.get_user())
 
         self.run_worker(runner, thread=True, name="today", group="hours")
 
-    def _today_apply(self, got, need, cap, prof) -> None:
+    def _today_apply(self, got, need, cap, prof, user) -> None:
+        if user != mooc_client.get_user():
+            # 请求在途期间切了账号: 旧账号的缺口口径不能打到新账号上（审计 中3）
+            self.log_write("[今日] 账号已切换, 缺口计算已作废, 请重按「今日」")
+            return
         try:
             used = today_used(got if got else None)
             if self.bot is None:
@@ -1032,6 +1059,7 @@ class StudyTUI(App):
             mooc_client.set_user(name)
             self.user = mooc_client.get_user()
             self._discard_bot()      # 先停旧账号的心跳/任务, 再丢弃客户端
+            event.input.blur()       # 隐藏后的输入框仍持焦点会让 _typing() 吞掉刷新（审计 中5）
             self.notify(f"已切换账号: {self._display_user()}", timeout=3)
             self.log_write(f"[TUI] 已切换账号 -> {self.user}, 按 r 刷新")
             self.action_refresh()
@@ -1112,6 +1140,8 @@ class StudyTUI(App):
         value = value.strip()
         if self.add_step == 0:
             if not value:
+                self.input_mode = "hours"   # 空值失败: 复位半途状态, 不留掩码输入框悬挂（审计 低6）
+                inp.password = False
                 return False
             self._add_username = value
             self.add_step = 1
@@ -1120,9 +1150,12 @@ class StudyTUI(App):
             inp.placeholder = "[2/2] 登录密码 (输入不回显)"
         else:
             if not value:
+                self.input_mode = "hours"
+                inp.password = False
                 return False
             path = env_add_account(self._add_username, value)
             inp.password = False
+            inp.blur()               # 同中5: 先交还焦点再刷新
             self.input_mode = "hours"
             self.log_write(f"[TUI] 账号 {self._add_username} 已写入 {path} (显示名登录后自动取平台真实姓名)")
             self.action_refresh()
@@ -1136,6 +1169,8 @@ class StudyTUI(App):
         self.sub_title = "扫码登录中…"
         self._qr_pngs = {}
         self._qr_paths = {}
+        self._qr_stop = threading.Event()   # 双路轮询的中止信号（审计 中7）
+        self._qr_aborted = False
         self.log_write("[扫码] 兜底通道：同时取 APP / 微信两张码（推荐用账密登录，有效期 30 天）")
         self._qr_screen = QRScreen()
         self.push_screen(self._qr_screen)
@@ -1145,24 +1180,34 @@ class StudyTUI(App):
         """两路并发轮询；55 秒过期由 qr_login_both 自动换新（各最长 3 轮）。"""
         import mooc_api_login as m
 
+        def safe_call(fn, *a):
+            # 退出/关屏后 App 可能已不在: 迟到的回调在 worker 线程里抛错只会误标任务失败
+            try:
+                self.call_from_thread(fn, *a)
+            except Exception:
+                pass
+
         def on_qr(kind, cycle, png, uid):
-            self.call_from_thread(self._qr_show, kind, cycle, png, uid)
+            safe_call(self._qr_show, kind, cycle, png, uid)
 
         def on_error(kind, msg):
             label = "APP" if kind == "app" else "微信"
-            self.call_from_thread(self.log_write, f"[扫码] ⚠️ {label}: {msg}")
+            safe_call(self.log_write, f"[扫码] ⚠️ {label}: {msg}")
             screen = getattr(self, "_qr_screen", None)
             if screen is not None and screen.is_mounted:
-                self.call_from_thread(screen.update_pngs, screen.pngs, msg)
+                safe_call(screen.update_pngs, screen.pngs, msg)
 
         try:
             _tok, key, kind = m.qr_login_both(ttl=55, cycles=3, on_qr=on_qr,
-                                             on_error=on_error)
+                                             on_error=on_error, stop=self._qr_stop)
         except (Exception, SystemExit) as e:
-            self.call_from_thread(self.log_write, f"[扫码] 失败 {type(e).__name__}: {e}")
-            self.call_from_thread(self._qr_finish)
+            safe_call(self.log_write, f"[扫码] 失败 {type(e).__name__}: {e}")
+            safe_call(self._qr_finish)
             return
-        self.call_from_thread(self._qr_done, key, kind)
+        if self._qr_aborted:
+            safe_call(self._qr_finish)   # 用户已 Esc 放弃: 迟到的成功不再切号（审计 中6）
+            return
+        safe_call(self._qr_done, key, kind)
 
     def _qr_show(self, kind: str, cycle: int, png: bytes, uid: str) -> None:
         import mooc_auto_study
@@ -1201,6 +1246,9 @@ class StudyTUI(App):
         self.sub_title = "扫码登录结束"
 
     def _qr_done(self, key: str, kind: str = "app") -> None:
+        if getattr(self, "_qr_aborted", False):
+            self._qr_finish()            # 已被用户放弃（审计 中6）
+            return
         self._qr_finish()
         mooc_client.set_user(key)
         self.user = mooc_client.get_user()

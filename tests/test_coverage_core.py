@@ -36,6 +36,9 @@ class Sess:
         self.calls.append((method, url, kw))
         return self.responses.pop(0)
 
+    def close(self):
+        self.closed = True      # api() 审计 低4: Session 用完必须释放
+
 
 @pytest.fixture
 def tok(monkeypatch):

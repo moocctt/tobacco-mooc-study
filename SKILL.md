@@ -38,6 +38,8 @@ $PY scripts/mooc_tasks.py status --json    # 第一道门禁：凭据是否有�
 $PY scripts/mooc_study.py --list           # 任务清单 + 学时缺口
 ```
 
+没有有效会话、或用户不愿登录时，不要猜任务名。请用户从 APP/网页发脱敏截图（遮住姓名、学号、头像、二维码、验证码和 token），再按必修、7 天内到期、已过期分类；不代学、不代答。
+
 `$PY` = `python3` 或项目虚拟环境的 python。不必创建 `.env`；可选环境变量：`MOOC_TOKEN`（直接给 token，优先于本地会话）。`TOBACCO_HOME` 只影响 `mooc_api.py` / `mooc_study.py` / `tobacco.py` 的数据路径；`mooc_tasks.py` 的登录会话固定写仓库 `data/`，不要用它隔离会话。
 
 ## 登录：扫码优先

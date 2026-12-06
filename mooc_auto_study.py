@@ -166,26 +166,6 @@ def _today_capacity() -> tuple[float, dict]:
     weekend = cn_today().weekday() >= 5
     cap = float(prof.get("weekend_hours" if weekend else "weekday_hours") or 0)
     return cap, prof
-
-def _ics_escape(text) -> str:
-    """RFC 5545 文本转义：反斜杠、分号、逗号、换行。"""
-    return (str(text or "").replace("\\", "\\\\").replace(";", r"\;")
-            .replace(",", r"\,").replace("\r\n", r"\n").replace("\n", r"\n"))
-
-def _ics_fold(line: str) -> str:
-    """RFC 5545：单行不超过 75 字节，续行以空格开头（中文按 UTF-8 字节算）。"""
-    data = line.encode("utf-8")
-    if len(data) <= 75:
-        return line
-    parts, cur = [], ""
-    for ch in line:
-        if len((cur + ch).encode("utf-8")) > 74:
-            parts.append(cur)
-            cur = ch
-        else:
-            cur += ch
-    parts.append(cur)
-    return "\r\n ".join(parts)
 TASK_DONE = 3
 TASK_UNDONE = (1, 2)
 MEDIA_TYPES = {5, 6}            # 走 video-progress
@@ -219,42 +199,6 @@ WS_URL = "wss://mooc.ctt.cn/api/v1/course-study/ws/course?token="
 
 
 # ---------------------------------------------------------------- 心跳线程
-
-def render_ics(tasks, today=None, alarm_days=3, mask_titles=True):
-    """必修任务截止日 → iCalendar（只含未完成必修；课程名默认脱敏）。"""
-    import datetime as dt
-    today = today or cn_today()   # 截止日按北京时间计, 与账期一致
-    n = 0
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
-             "PRODID:-//tobacco-mooc-study//mooc_auto_study//CN", "CALSCALE:GREGORIAN"]
-    for t in tasks:
-        if t.get("businessType") not in (1, 2):
-            continue
-        if t.get("status") == TASK_DONE or t.get("expired"):
-            continue
-        ms = t.get("endTime") or 0
-        if not ms:
-            continue
-        dl = dt.datetime.fromtimestamp(ms / 1000, tz=dt.timezone(dt.timedelta(hours=8))).date()
-        if dl < today:
-            continue                       # 已过期的截止日不再提醒
-        n += 1
-        label = {1: "课程", 2: "专题"}.get(t.get("businessType"),
-                                           str(t.get("businessType")))
-        title = f"必修任务 #{n}" if mask_titles else (t.get("name") or "")
-        left = (dl - today).days
-        summary = f"【截止】{label} · {title}（还差 {left} 天）"
-        stamp = today.strftime("%Y%m%d") + "T000000Z"
-        lines += ["BEGIN:VEVENT", f"UID:{t.get('businessId')}@mooc-auto-study",
-                  f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{dl.strftime('%Y%m%d')}",
-                  _ics_fold(f"SUMMARY:{_ics_escape(summary)}")]
-        if alarm_days > 0:
-            lines += ["BEGIN:VALARM", f"TRIGGER:-P{alarm_days}D", "ACTION:DISPLAY",
-                      _ics_fold(f"DESCRIPTION:{_ics_escape(summary)}"), "END:VALARM"]
-        lines.append("END:VEVENT")
-    lines.append("END:VCALENDAR")
-    return "\r\n".join(lines) + "\r\n"
-
 
 class Heartbeat(threading.Thread):
     """维护课程学习 WebSocket, 每 10s 发 PING, 断线自动重连。
@@ -1314,10 +1258,6 @@ def main():
                     help="搜索平台课程库（含未加入任务的课程/专题）")
     ap.add_argument("--logs", metavar="天数", type=int, nargs="?", const=7, default=None,
                     help="学习记录：最近 N 天学过/在学的课程与专题（默认 7 天）")
-    ap.add_argument("--ics", metavar="文件",
-                    help="把必修截止日导出为 iCalendar 日历文件（含提前 3 天提醒）")
-    ap.add_argument("--force", action="store_true",
-                    help="--ics 目标文件已存在时也允许覆盖")
     ap.add_argument("--dry-run", action="store_true", help="只体检不上报")
     ap.add_argument("--chunk", type=int, default=None,
                     help="单次上报秒数 (音频默认300, 视频默认600)")
@@ -1371,20 +1311,7 @@ def main():
                 print(f"  {ts}  {state:4s}  {(r.get('studyTotalTime') or 0) / 3600:5.2f}h  {name[:40]}")
             print(f"RESULT|ok=true|mode=logs|count={len(rows)}")
             return 0
-        if a.ics:
-            # 限制为 .ics 后缀, 防止把导出当写文件原语覆盖任意文件
-            if not str(a.ics).lower().endswith(".ics"):
-                print("[ics] 目标必须以 .ics 结尾")
-                return 2
-            target = pathlib.Path(a.ics)
-            if target.exists() and not a.force:
-                print(f"[ics] {a.ics} 已存在; 如确要覆盖, 加 --force")
-                return 2
-            items = [t for t in bot.list_tasks()
-                     if t.get("businessType") in (1, 2) and not t.get("expired")]
-            target.write_text(render_ics(items, alarm_days=3), encoding="utf-8")
-            print(f"[ics] 已导出 {len(items)} 个必修截止日到 {a.ics}")
-            return 0
+
         if a.today:
             info = bot.hours_self()
             got = float(info.get("hourSelf") or 0)

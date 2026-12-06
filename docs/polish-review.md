@@ -17,7 +17,6 @@
 | L-07 | 中 | mooc_api_login.py（原 :342-343）+ mooc_client.py _save | token 落盘为直接覆写，进程并发读可读到半截 JSON，触发无谓强制重登 | ✅ 已修：两处均改为 tmp + os.replace 原子写 |
 | L-08 | 中 | mooc_auto_study.py hours_self（原 :891） | 接口返回非账本结构（鉴权失效等）时按 `{}` 处理，hourSelf 落 0，误报「已达标」 | ⚠️ 行为变更：非账本响应显式抛 RuntimeError；对应测试断言由「返回空 dict」改为「抛 RuntimeError」（tests/test_coverage_study2.py test_hours_self_returns_body） |
 | L-09 | 中 | mooc_auto_study.py run_hours finally（原 :1198-1204） | 收尾读数失败被吞掉后账本不更新；KeyboardInterrupt 穿透 finally | ✅ 已修：读数失败用循环内最后已知读数（last_known）兜底落账，且 KeyboardInterrupt 不穿透 |
-| L-10 | 中 | mooc_auto_study.py render_ics（原 :234） | ICS 截止日按 UTC `date.fromtimestamp` 换算，与本机构北京时间账期相差最多 8 小时 | ✅ 已修：按 UTC+8 换算 date |
 | L-11 | 中 | mooc_auto_study.py doc 上报（原 :600-604/:652-656） | doc 上报复用小节级 session_uuid 作 singleMark，同一 uuid 跨多轮上报，易被判重 | ✅ 已修：doc 上报不再传小节级 uuid，singleMark 由 _commit_doc_enc 内部按轮新生成 |
 | L-12 | 中 | mooc_tui.py _ensure_bot（原 :775-779） | check-then-set 无锁，入口分散在多个 worker（:873/:947/:1095），并发时可能创建两个 StudyBot | ✅ 已修：加 threading.Lock 双重检查 |
 | L-13 | 中 | mooc_tui.py say 桥接（原 :140-142） | `query_one` 在 call_from_thread 的参数求值阶段于 worker 线程执行，App 退出/组件树重建瞬间抛 NoMatches 在后台线程炸出 | ✅ 已修：查询+写入整体放进 UI 线程回调体并 try 包裹 |

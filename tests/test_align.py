@@ -96,56 +96,6 @@ def test_main_today_records_actual_gain(monkeypatch, tmp_path, capsys):
     assert "mode=today" not in capsys.readouterr().out or True
 
 
-# ---------------------------------------------------------------- F10 日历导出
-
-def test_render_ics_basic(tmp_path, monkeypatch):
-    monkeypatch.setenv("TOBACCO_HOME", str(tmp_path))
-    import datetime as dt
-    ics = st.render_ics([{"businessId": "t1", "name": "必修课", "businessType": 2,
-                          "endTime": int(dt.datetime(2026, 12, 31).timestamp() * 1000),
-                          "status": 1}], today=dt.date(2026, 11, 5))
-    assert ics.startswith("BEGIN:VCALENDAR")
-    assert "DTSTART;VALUE=DATE:20261231" in ics
-    assert "BEGIN:VALARM" in ics and "TRIGGER:-P3D" in ics
-    assert "必修任务 #1" in ics                     # 默认脱敏
-    assert ics.rstrip().endswith("END:VCALENDAR")
-
-
-def test_render_ics_skips_done_expired_and_past(tmp_path):
-    import datetime as dt
-    future = int(dt.datetime(2026, 12, 31).timestamp() * 1000)
-    past = int(dt.datetime(2020, 1, 1).timestamp() * 1000)
-    tasks = [{"businessId": "a", "businessType": 2, "endTime": future, "status": 3},
-             {"businessId": "b", "businessType": 2, "endTime": future, "expired": True},
-             {"businessId": "c", "businessType": 2, "endTime": past, "status": 1}]
-    ics = st.render_ics(tasks, today=dt.date(2026, 11, 5))
-    assert "BEGIN:VEVENT" not in ics                # 已完成/已过期/已逾期全跳过
-
-
-def test_main_ics_writes_file(monkeypatch, tmp_path, capsys):
-    import datetime as dt
-    monkeypatch.setenv("TOBACCO_HOME", str(tmp_path))
-    out_file = tmp_path / "cal.ics"
-    monkeypatch.setattr(mooc_client, "fresh_token",
-                        lambda force=False: {"access_token": "t", "token_type": "Bearer"})
-    monkeypatch.setattr(sys, "argv", ["m", "--ics", str(out_file)])
-
-    REAL = st.StudyBot                    # 先留真类再打桩
-    def make(**kw):
-        kw.update({"dry_run": False, "ws": False, "mode": "video", "wait_sync": 0})
-        b = REAL(**kw)
-        b.say = lambda *a, **k: None
-        monkeypatch.setattr(b, "list_tasks", lambda: [
-            {"businessId": "t1", "name": "必修课", "businessType": 2,
-             "endTime": int(dt.datetime(2026, 12, 31).timestamp() * 1000),
-             "status": 1}])
-        return b
-    monkeypatch.setattr(st, "StudyBot", make)
-    st.main()
-    assert out_file.exists()
-    assert "BEGIN:VCALENDAR" in out_file.read_text(encoding="utf-8")
-
-
 # ---------------------------------------------------------------- F14 课程库搜索
 
 def _bot():

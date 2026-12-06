@@ -1241,82 +1241,6 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
-def _ics_escape(text) -> str:
-    """RFC 5545 文本转义：反斜杠、分号、逗号、换行。"""
-    return (str(text or "").replace("\\", "\\\\").replace(";", r"\;")
-            .replace(",", r"\,").replace("\r\n", r"\n").replace("\n", r"\n"))
-
-
-def _ics_fold(line: str) -> str:
-    """RFC 5545：单行不超过 75 字节，续行以空格开头（中文按 UTF-8 字节算）。"""
-    data = line.encode("utf-8")
-    if len(data) <= 75:
-        return line
-    parts, cur = [], ""
-    for ch in line:
-        if len((cur + ch).encode("utf-8")) > 74:
-            parts.append(cur)
-            cur = ch
-        else:
-            cur += ch
-    parts.append(cur)
-    return "\r\n ".join(parts)
-
-
-def render_ics(tasks: list[dict], today: date | None = None,
-               required_only: bool = False, alarm_days: int = 3,
-               mask_titles: bool = False) -> str:
-    """把任务截止日导出成 iCalendar：截止日全天事件 + 提前 N 天提醒。
-
-    导出 .ics 文件后可直接导入手机日历；不依赖任何在线仓库或托管地址。
-
-    注意：文件里只有任务标题/学时/普通课程链接，**不要**把带 access_token 的
-    直达链接写进这里——若分享给他人，可用 mask_titles=True 把课程名
-    替换成「必修任务 #n」，避免学习内容外泄。
-    """
-    now = today or date.today()
-    stamp = now.strftime("%Y%m%d") + "T000000Z"
-    n = 0
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
-             "PRODID:-//tobacco-mooc-study//学习任务//CN", "CALSCALE:GREGORIAN"]
-    for t in tasks:
-        dl = parse_date(t.get("deadline"))
-        if not dl:
-            continue                                  # 没有截止日的事件没有意义
-        if required_only and not t.get("required"):
-            continue                                  # 本地日历只关心必修
-        if t.get("status") == "done":
-            continue                                  # 已完成的不该继续提醒
-        n += 1
-        label = KIND_LABEL.get(t.get("kind"), t.get("kind") or "")
-        req = "必修" if t.get("required") else "选修"
-        left = (dl - now).days
-        when = f"还差 {left} 天" if left >= 0 else f"已逾期 {-left} 天"
-        title = f"必修任务 #{n}" if mask_titles else (t.get("title") or "")
-        summary = f"【截止】{req} · {title}（{when}）"
-        desc = [f"学时 {t.get('hours') or 0}", f"截止 {dl.isoformat()}",
-                f"状态 {t.get('status') or ''}"]
-        if not mask_titles:                       # 脱敏模式下班级名/备注同样会暴露身份
-            if t.get("class_name"):
-                desc.append(f"班级 {t['class_name']}")
-            if t.get("notes"):
-                desc.append(str(t["notes"]))
-        lines += ["BEGIN:VEVENT",
-                  f"UID:{t.get('id')}@tobacco-mooc-study",
-                  f"DTSTAMP:{stamp}",
-                  f"DTSTART;VALUE=DATE:{dl.strftime('%Y%m%d')}",
-                  _ics_fold(f"SUMMARY:{_ics_escape(summary)}"),
-                  _ics_fold(f"DESCRIPTION:{_ics_escape('; '.join(desc))}")]
-        if t.get("url"):
-            lines.append(_ics_fold(f"URL:{t['url']}"))
-        if alarm_days > 0:
-            lines += ["BEGIN:VALARM", f"TRIGGER:-P{int(alarm_days)}D", "ACTION:DISPLAY",
-                      _ics_fold(f"DESCRIPTION:{_ics_escape(summary)}"), "END:VALARM"]
-        lines.append("END:VEVENT")
-    lines.append("END:VCALENDAR")
-    return "\r\n".join(lines) + "\r\n"
-
-
 def cmd_report(args: argparse.Namespace) -> int:
     db = load_db()
     today = date.today()
@@ -1338,20 +1262,6 @@ def cmd_report(args: argparse.Namespace) -> int:
     rows.sort(key=lambda r: (r["状态"] == "已完成", r["截止日期"] or "9999-12-31"))
     out = Path(args.out) if args.out else DATA_DIR / f"tasks-{today.isoformat()}.{args.format}"
     out.parent.mkdir(parents=True, exist_ok=True)
-    if args.format == "ics":
-        out.write_text(render_ics(db["tasks"], today,
-                                  required_only=args.required_only,
-                                  alarm_days=args.alarm_days,
-                                  mask_titles=args.mask_titles), encoding="utf-8")
-        n = sum(1 for t in db["tasks"]
-                if parse_date(t.get("deadline")) and (t.get("required") or not args.required_only))
-        scope = "必修" if args.required_only else "全部"
-        alarm = f"提前 {args.alarm_days} 天提醒" if args.alarm_days > 0 else "不提醒"
-        print(f"已导出 {n} 个{scope}任务的截止日到 {out}（{alarm}）")
-        print("订阅做法：把该文件放到能公网/内网访问的静态地址（GitHub Pages、内网静态站等），"
-              "把该文件导入手机日历即可；"
-              "文件只含标题/学时/普通课程链接，切勿把带 access_token 的直达链接写进公开位置。")
-        return 0
     if args.format == "csv":
         with out.open("w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()) if rows else ["ID"])
@@ -1440,14 +1350,7 @@ def build_parser() -> argparse.ArgumentParser:
     pl.set_defaults(func=cmd_plan)
 
     r = sub.add_parser("report", help="导出任务清单")
-    r.add_argument("--format", choices=["md", "csv", "ics"], default="md",
-                   help="ics = iCalendar 日历文件（导入手机日历即可，无需托管）")
-    r.add_argument("--required-only", action="store_true",
-                   help="ics 时只导出必修任务（本地日历通常只关心必修）")
-    r.add_argument("--alarm-days", type=int, default=3, metavar="N",
-                   help="ics 时提前几天提醒，0 = 不提醒（默认 3）")
-    r.add_argument("--mask-titles", action="store_true",
-                   help="ics 时把课程名替换成「必修任务 #n」（分享给他人时用）")
+    r.add_argument("--format", choices=["md", "csv"], default="md")
     r.add_argument("--out")
     r.set_defaults(func=cmd_report)
     return p

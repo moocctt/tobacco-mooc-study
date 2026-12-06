@@ -58,7 +58,6 @@
 | F7 | 当日额度本地记账 | ✅ today_used.json（`date/base/last/extra`，used = max(last−base, extra)；旧 `used` 账本自动迁移；`base` 用 `hourSelf − 平台今日已记` 反推，平台读不到就按本地估算） | ✅ 同左 | ✅ 同左 |
 | F8 | dry-run / RESULT 机器行 | ✅ | ✅ | ✅ HTTP API |
 | F9 | 心跳 WS（防掉线判定） | ❌ 刻意不做 | ✅ Heartbeat | ✅ ws.ts |
-| F10 | 日历 ICS 导出（必修+脱敏+提醒） | ✅ report --format ics | ✅ --ics <文件> | ✅ /api/calendar.ics（会话内生成） |
 | F11 | 年度报告 | ✅ mooc_annual | ❌ | ❌ |
 | F11 | 线下培训明细 | ✅ mooc_training | ❌ | ❌ |
 | F12 | 多账号隔离 | ✅ | ⚠️ | ⚠️ |

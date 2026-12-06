@@ -83,14 +83,6 @@ python scripts/mooc_tasks.py login-pwd --username <手机号> --pwd-stdin
 | `--wait-sync N` | 学完后轮询平台完成态的秒数 |
 | `--json` | 附加机器可读输出（`RESULT|ok=..|mode=..` 行始终打印） |
 
-`--ics` 不属于本脚本。必修截止日导出日历是 `tobacco.py report`：
-
-```bash
-python scripts/tobacco.py report --format ics --required-only --alarm-days 3 --out out.ics
-```
-
-`report` 的参数：`--format md|csv|ics`（默认 md）、`--out`、`--required-only`、`--alarm-days`、`--mask-titles`。
-
 ## 学时与当日额度
 
 `--today` / `--hours` 的停止条件是**本次实际提交出去的秒数**（`sent` 累计）达到缺口，并且额度会传到单个小节内部：一个小节要 600s、本次只剩 90s 时只提交 90s 就停手（日志 `已达本次学时额度（本小节未完成…）`，`--json` 里 `"partial": true`），不会为了学完这一节把额度冲爆。平台 `hourSelf` 只做事后校正，因为平台结算滞后 2–18 分钟，而且**平台是按「小节完成」给学时的**：实测提交 60s、小节变完成态后 `hourSelf` 涨 2.2h —— 平台给多少不由我们控制，工具只能保证不多提交。
@@ -143,7 +135,6 @@ python scripts/mooc_annual.py --year 2026 --out report.md   # .html 结尾出网
 - 「这周把必修和临期的学完」→ `--todo`（或 `--today` 分天学）
 - 「刷够 5 个学时」→ `--hours 5`
 - 「搜一下有没有消防安全相关的课」→ `--search 消防`
-- 「把必修截止日记到日历」→ `tobacco.py report --format ics --out out.ics`
 - 「扫码登录」→ `mooc_api.py qr wechat`
 
 ## 关键规则

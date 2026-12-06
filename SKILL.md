@@ -37,7 +37,7 @@ $PY scripts/mooc_tasks.py status --json    # 第一道门禁：凭据是否有�
 $PY scripts/mooc_study.py --list           # 任务清单 + 学时缺口
 ```
 
-`$PY` = `python3` 或项目虚拟环境的 python。可选环境变量：`MOOC_TOKEN`（直接给 token，优先于本地会话）、`TOBACCO_HOME`（数据目录，默认仓库 `data/`）。
+`$PY` = `python3` 或项目虚拟环境的 python。可选环境变量：`MOOC_TOKEN`（直接给 token，优先于本地会话）。`TOBACCO_HOME` 只影响 `mooc_study.py` / `tobacco.py` 的数据路径；`mooc_tasks.py` / `mooc_api.py` 的会话固定写仓库 `data/`，不要用它隔离会话。
 
 ## 1 · 登录
 
@@ -70,7 +70,7 @@ $PY scripts/tobacco.py task list                  # 核对本地任务库
 ```
 
 - **scope 用 `active`**：只取未完成、未过期任务；真实账号 69 条里绝大多数是已完成 / 历史过期，全量灌入会淹没排期。其它 scope：`pending` / `year` / `all`（归档用）。
-- 学时总览两组**独立考核、不能互相抵扣**：网络自学 `courseHourResult.totalHour` / `requireCourseHour`；集中培训 `totalClassHour` / `requireClassHour`。差额单独汇报，不要塞进任务时长。
+- 学时总览两组**独立考核、不能互相抵扣**：网络自学 `courseHourResult.totalHour` / `requireCourseHour`；集中培训 `totalClassHour` / `requireClassHour`。差额单独汇报，不要塞进任务时长。平台 `totalScore` 可能与两组已完成之和不一致，脚本会提示字段含义变化；不要把 `totalScore` 当合计。
 - 班级任务（`businessType=5`）是集中培训线下形式，详情接口补真实学时与地点，排期时作为固定日程单列。
 - 数据边界：平台不返回逐任务进度百分比（`progress` 只能是 0 或 100），多数任务无 `duration`（`hours` 为估值，注释会写"时长为估值"）。排期前向用户说明。
 - DOM 兜底：进入学习中心逐页签读 DOM，按 @//templates/import-template.json 写临时 JSON，`$PY scripts/tobacco.py task import --file <文件>`。读不到的字段留空并标注，不要猜。

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 无人值守学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.25
+// @version      0.0.26
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -247,8 +247,11 @@
     return Number.isFinite(n) && n > 0 ? n : 5000;
   }
   function taskFilter(all) {
-    // businessType 5 = 班级（如「专卖学习」培训班，含线上直播 + 在线课程），不再静默丢弃
-    return (all || []).filter((t) => [1, 2].includes(t.status) && [1, 2, 5].includes(t.businessType) && !DONE.has(t.finishStatus) && !t.expired);
+    // 只处理必修：sourceForm=1（平台派发）、isRequired=1（课程库口径）、businessType=5（班级）。
+    // sourceForm=null 的选修课此前会被一起刷掉——用户只需要必修，这里显式过滤。
+    const required = (t) => Number(t.sourceForm) === 1 || Number(t.isRequired) === 1 || Number(t.businessType) === 5;
+    return (all || []).filter((t) => required(t) && [1, 2].includes(t.status)
+      && [1, 2, 5].includes(t.businessType) && !DONE.has(t.finishStatus) && !t.expired);
   }
   function sectionSkipped(type) {
     return SKIP.has(type);
@@ -328,6 +331,7 @@
           if (![1, 2].includes(t.businessType)) why.push(`businessType=${t.businessType}`);
           if (DONE.has(t.finishStatus)) why.push(`finish=${t.finishStatus}`);
           if (t.expired) why.push("过期");
+          if (t.sourceForm === 0 || t.isRequired === 0) why.push("选修");
           return `${String(t.name || "").slice(0, 16)}(${why.join("/") || "未知"})`;
         });
         log(`不在处理范围的任务 ${dropped.length} 个: ${reasons.join("; ")}${dropped.length > 10 ? " …" : ""}`);
@@ -474,6 +478,12 @@
         conflicts = 0;
         submitted += step;
         state2.submitted = submitted;
+        // 每日配额提醒用实际提交秒数累计（任务 duration 多数为空，不能只靠估时）
+        state2.daySubmitted = (Number(state2.daySubmitted) || 0) + step;
+        if (state2.daySubmitted > 24 * 3600 && !state2.dayQuotaNotified) {
+          state2.dayQuotaNotified = true;
+          log("\u26A0 \u4ECA\u65E5\u5DF2\u63D0\u4EA4\u8D85\u8FC7 24 \u5B66\u65F6\uFF08\u5E73\u53F0\u6BCF\u65E5\u914D\u989D\uFF09: \u5269\u4F59\u4EFB\u52A1\u8BF7\u660E\u5929\u7EE7\u7EED");
+        }
         setSectionProgress(submitted, total, secT0, depth);
         if (courseId) await progressUpdate(courseId);
         ui();
@@ -565,6 +575,8 @@
       if (lock2) lock2.acquire();
       state2.running = true;
       state2.stopFlag = false;
+      // 平台按端单会话（enableUnique=1）：手动点课学习会另起会话，把脚本令牌顶下线（401 风暴）
+      log("\u26A0 \u811A\u672C\u8FD0\u884C\u4E2D\u8BF7\u4E0D\u8981\u624B\u52A8\u70B9\u8BFE\u7A0B\u5B66\u4E60\uFF08\u4E5F\u522B\u5728 App/\u7F51\u9875\u7AEF\u540C\u65F6\u5B66\u4E00\u95E8\u8BFE\uFF09\uFF1A\u5E73\u53F0\u6309\u7AEF\u5355\u4F1A\u8BDD\uFF0C\u591A\u5F00\u4F1A\u4E92\u76F8\u9876\u4E0B\u7EBF\u3002");
       ui();
       let failCount = 0, quotaHit = false;
       const bid = currentBid2();
@@ -602,6 +614,11 @@
             const cids = await classCourses(t.businessId);
             log(`班级「${String(t.name || "").slice(0, 20)}」展开为在线课程 ${cids.length} 门${liveN ? `, 直播/活动 ${liveN} 场需按时参加, 不代处理` : ""}`);
             for (const cid of cids) targets.push({ businessId: cid, name: t.name });
+          }
+          // 平台单日学时配额 24 学时：任务估时超过就提前提示，今天学不完的明天继续
+          const estSec = targets.reduce((n, t) => n + (Number(t.duration) > 0 ? Number(t.duration) : 0), 0);
+          if (estSec > 24 * 3600) {
+            log(`\u26A0 \u5F85\u5B66\u4EFB\u52A1\u4F30\u65F6 ${(estSec / 3600).toFixed(1)} \u5B66\u65F6, \u8D85\u8FC7\u5E73\u53F0\u6BCF\u65E5 24 \u5B66\u65F6\u914D\u989D: \u4ECA\u5929\u5B66\u4E0D\u5B8C\u7684\u8BF7\u660E\u5929\u7EE7\u7EED`);
           }
           state2.prog.coursesTotal = targets.length;
           ui();
@@ -817,7 +834,17 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       const coursesTotal = Math.max(0, Number(p.coursesTotal) || 0);
       const courseFrac = secTotal ? Math.min(1, ((Number(p.secDone) || 0) + (Number(p.curFrac) || 0)) / secTotal) : 0;
       const overall = coursesTotal > 1 ? Math.min(1, ((Number(p.coursesDone) || 0) + courseFrac) / coursesTotal) : courseFrac;
-      return { pct: Math.round(overall * 100), secTotal, coursesTotal };
+      // 生活化参照按「总剩余」给：当前小节 ETA × 剩余小节数 ÷ 当前小节剩余比例。
+      // 单小节时退化为原 etaMs；封顶 24h 防止无界外推。
+      const eta = Math.max(0, Number(p.etaMs) || 0);
+      const curFrac = Math.min(1, Math.max(0, Number(p.curFrac) || 0));
+      const secLeft = Math.max(0, secTotal - (Number(p.secDone) || 0) - curFrac);
+      const coursesLeft = Math.max(0, coursesTotal - (Number(p.coursesDone) || 0) - 1);
+      const sectionsLeft = secLeft + coursesLeft * secTotal;
+      const totalEtaMs = eta > 0
+        ? Math.min(24 * 3600e3, curFrac < 1 ? eta * Math.max(1, sectionsLeft) / Math.max(0.01, 1 - curFrac) : eta)
+        : 0;
+      return { pct: Math.round(overall * 100), secTotal, coursesTotal, totalEtaMs };
     }
     function etaSense(ms) {
       const m = ms / 6e4;
@@ -857,7 +884,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
     function ui() {
       if (!statusEl) return;
       const p = state2.prog || {};
-      const { pct, secTotal, coursesTotal } = pctInfo();
+      const { pct, secTotal, coursesTotal, totalEtaMs } = pctInfo();
       const hasProg = !!(secTotal || coursesTotal);
       const loggedIn = !hasToken || hasToken();
       const otherTask = !state2.running && !!lockOwner();
@@ -910,31 +937,31 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
       if (headPct) headPct.textContent = state2.collapsed && hasProg ? pct + "%" : "";
       if (btnWrap) btnWrap.style.display = complete && loggedIn ? "none" : "";
       if (btnStart) {
-        let label = "开始全部任务";
+        let label = "点击开始全部任务";
         let disabled = false;
         if (stopping) {
           label = "正在停止…";
           disabled = true;
         } else if (state2.running) {
-          const life = p.etaMs ? etaSense(p.etaMs) : "";
+          const life = totalEtaMs ? etaSense(totalEtaMs) : "";
           label = `学习中${pctText}${life ? ` · ${life}` : ""}`;
         } else if (otherTask) {
           label = "另一个标签页学习中";
           disabled = true;
         } else if (!loggedIn) {
-          label = "去登录";
+          label = "点击登录";
         } else if (complete) {
           label = currentBid2() ? "本课程已完成" : "没有待学内容";
           disabled = true;
         } else if (pct > 0) {
-          label = `继续学习${pctText}`;
+          label = `点击继续学习${pctText}`;
         } else if (currentBid2()) {
-          label = "开始本课程";
+          label = "点击开始本课程";
         }
         btnStart.disabled = disabled;
         btnStart.dataset.running = state2.running && !state2.stopFlag ? "1" : "0";
         if (labelEl) labelEl.textContent = label;
-        const stopText = `停止${pctText}`;
+        const stopText = `点击停止${pctText}`;
         btnStart.setAttribute("aria-label", state2.running && !state2.stopFlag ? `${label}，${stopText}` : label);
         if (stopEl) stopEl.textContent = state2.running && !state2.stopFlag ? stopText : "";
       }
@@ -1014,7 +1041,7 @@ ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
         <div class="${prefix}-btnwrap">
           <button id="${prefix}-start" type="button"><i class="${prefix}-track"></i><i class="${prefix}-fill"></i><span class="${prefix}-label"></span><span class="${prefix}-stoplabel"></span></button>
         </div>
-        <div id="${prefix}-log"><div class="${prefix}-empty">开始后会显示学习记录</div></div>
+        <div id="${prefix}-log"><div class="${prefix}-empty">点击开始后会显示学习记录</div></div>
       </div>`;
       const root = document.documentElement || document.body;
       if (!root) return;

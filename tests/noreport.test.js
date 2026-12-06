@@ -54,7 +54,7 @@ const api = {
   req: async (method, path, opts) => {
     calls.push(path);
     if (path.endsWith("/human/task")) {
-      return [200, { items: [{ id: "t1", businessId: "c1", name: "父课程", status: 1, businessType: 1, finishStatus: 0 }] }];
+      return [200, { items: [{ id: "t1", businessId: "c1", name: "父课程", status: 1, businessType: 1, sourceForm: 1, finishStatus: 0 }] }];
     }
     if (path.endsWith("/course-front/register")) {
       const c = courses[opts.data.courseId];

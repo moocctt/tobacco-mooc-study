@@ -43,7 +43,7 @@ const logs = [];
 const api = {
   req: async (method, path, opts) => {
     const p = path;
-    if (p.endsWith("/human/task")) return [200, { items: [{ id: "t1", businessId: "c1", name: "课程一", status: 1, businessType: 1, finishStatus: 0 }, { id: "t2", businessId: "c2", name: "课程二", status: 1, businessType: 1, finishStatus: 0 }], total: 2 }];
+    if (p.endsWith("/human/task")) return [200, { items: [{ id: "t1", businessId: "c1", name: "课程一", status: 1, businessType: 1, sourceForm: 1, finishStatus: 0 }, { id: "t2", businessId: "c2", name: "课程二", status: 1, businessType: 1, sourceForm: 1, finishStatus: 0 }], total: 2 }];
     if (p.endsWith("/course-front/register")) return [200, { name: courses[opts.data.courseId].name, versionId: "v1", register: true }];
     if (p.endsWith("/subject/chapter-progress")) {
       const c = courses[opts.params.courseId];

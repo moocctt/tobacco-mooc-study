@@ -13,6 +13,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
   check("解析 @version", parseVersion("// @version      0.0.25\n// x") === "0.0.25");
   check("applyVersion 重写 @version", applyVersion("// @version      0.0.25\n// x", "0.0.26").includes("@version      0.0.26"));
+  check("applyVersion 同步面板版本常量", applyVersion('var SCRIPT_VERSION = "0.0.25";', "0.0.26").includes('var SCRIPT_VERSION = "0.0.26";'));
   check("applyBadge 重写 message", JSON.parse(applyBadge('{"label":"L","message":"v0.0.25"}', "0.0.26")).message === "v0.0.26");
   check("patch 升版", bumpVersion("0.0.25", "patch") === "0.0.26");
   check("minor 升版", bumpVersion("0.0.25", "minor") === "0.1.0");

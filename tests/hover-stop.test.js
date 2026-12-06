@@ -10,7 +10,7 @@ const has = (s) => src.includes(s);
 const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
-check("版本升级到 0.0.25", has("// @version      0.0.25"));
+check("版本升级到 0.0.26", has("// @version      0.0.26"));
 check("按钮包含停止文案节点", has('class="${prefix}-stoplabel"'));
 check("停止文案默认隐藏", has(".${prefix}-stoplabel{display:none"));
 check("运行态由 data-running 标记", has('btnStart.dataset.running = state2.running && !state2.stopFlag ? "1" : "0";'));
@@ -33,8 +33,8 @@ check(
   !has("state2.running ? `\\u23F8 \\u505C\\u6B62${pctTxt}`"),
 );
 check(
-  "停止文案仍保留百分比",
-  has('const stopText = `停止${pctText}`;'),
+  "停止文案保留百分比并提示可点击",
+  has('const stopText = `点击停止${pctText}`;'),
 );
 check(
   "停止中固定文案不变",

@@ -30,7 +30,7 @@ function makeEngine() {
   let currentSec = null;
   const api = {
     req: async (method, p, opts) => {
-      if (p.endsWith("/human/task")) return [200, { items: [{ id: "t1", businessId: "c1", name: "课程一", status: 1, businessType: 1, finishStatus: 0 }], total: 1 }];
+      if (p.endsWith("/human/task")) return [200, { items: [{ id: "t1", businessId: "c1", name: "课程一", status: 1, businessType: 1, sourceForm: 1, finishStatus: 0 }], total: 1 }];
       if (p.endsWith("/course-front/register")) return [200, { name: "课程一", versionId: "v1", register: true }];
       if (p.endsWith("/subject/chapter-progress")) {
         return [200, [{ courseChapterSections: [

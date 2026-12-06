@@ -530,17 +530,7 @@ RESULT|ok=true|mode=course|courses=1|done=3|total=3|failed=0|hours_gained=null
 - 查看进度：`$PY scripts/tobacco.py task stats --json`
 - 平台侧进度变化：重跑 `$PY scripts/mooc_tasks.py sync --scope active`，按「班级名 + 标题」增量合并；本地已标记完成的条目保持完成状态。
 - 用户在平台上学完后，也可用 `task done --id <ID>` 手工记录。平台状态与本地记录是两套数据，以用户实际看到的为准。
-- 导出交付物：`$PY scripts/tobacco.py report --format md`（`csv` 带 BOM，Excel 可直接打开；
-  `ics` 导出日历文件（每个截止日一条全天事件 + 提前 N 天提醒）。
-  `ics` 导出的 .ics 文件可直接导入手机日历，不依赖任何在线仓库或托管地址：
-
-  ```bash
-  $PY scripts/tobacco.py report --format ics --required-only --alarm-days 7 \
-      --out out.ics
-  ```
-
-  文件里只有标题/学时/普通课程链接；若分享给他人，注意不要包含 `--login-links`
-  生成的带 token 链接。
+- 导出交付物：`$PY scripts/tobacco.py report --format md`（`csv` 带 BOM，Excel 可直接打开）。
 
 - 用户提到"每天提醒我"时，可创建定时自动化：每次运行采集、输出当天计划。注意 token 只有 4 小时有效，自动化里要包含重新登录或提示用户扫码，创建前先确认时间与推送方式。
 

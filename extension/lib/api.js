@@ -1,6 +1,5 @@
 import { PlatformClient, QuotaExhausted, fetchProfile, login, setApiOrigin } from "./platform.js";
 import { checkQr, issueQr, sessionKey, QR_INTERVAL_MS, QR_TTL_MS } from "./qr.js";
-import { renderIcs } from "./ics.js";
 import { getLedger, putLedger } from "./today.js";
 import { allTokens, dropCred, dropToken, formatTtl, putTokens, renewWithinMs, tokenLifetimeLeft, tokenTtlMs } from "./vault.js";
 import { mergeResults, splitQuery } from "./search.js";
@@ -542,11 +541,6 @@ function createBrowserApi({
         return json(200, []);
       }
     }
-    if (method === "GET" && path === "/api/calendar") {
-      const demoTasks = globalThis.__demoCalendar;
-      if (demoTasks) return json(200, { ics: renderIcs(demoTasks) });
-      return withClient(async (bot) => json(200, { ics: renderIcs(await bot.listTasks()) }));
-    }
     if (method === "GET" && path === "/api/backup") {
       const ledgers = {};
       for (const a of state.accounts) {
@@ -698,7 +692,6 @@ function createBrowserApi({
       qrIssue: (kind) => call("GET", "/api/qr/issue", qs({ kind })),
       qrCheck: (kind, uuid) => call("GET", "/api/qr/check", qs({ kind, uuid })),
       adoptSession: (token) => call("POST", "/api/adopt-session", void 0, { token }),
-      calendar: () => call("GET", "/api/calendar"),
       studyLog: () => call("GET", "/api/studylog"),
       backup: () => call("GET", "/api/backup"),
       backupImport: (payload) => call("POST", "/api/backup/import", void 0, payload)

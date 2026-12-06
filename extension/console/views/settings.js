@@ -3,7 +3,7 @@
 import { getState, setState, confirmAction, toast, go } from '../../lib/store.js';
 import { STORE } from '../../lib/flags.js';
 import {
-  downloadCalendar, exportBackup, importBackup, setSettings,
+  exportBackup, importBackup, setSettings,
   openPlatformLoggedIn, removeAccount, switchAccount, tokenStatusOf, clearCreds,
 } from '../../lib/actions.js';
 import { getProfile, setProfile } from '../../lib/today.js';
@@ -148,7 +148,7 @@ function renderPrefs(host, s) {
     if (!s.unlocked) {
       root.append(el('section', { class: 'locked-note' },
         el('h2', { text: '自动化设置' }),
-        el('p', { text: '下面是当前生效的默认值；完整功能解锁后可修改（学习模式 / 日历订阅）。' }),
+        el('p', { text: '下面是当前生效的默认值；完整功能解锁后可修改（学习模式）。' }),
       ));
     }
     root.append(el('section', { class: 'card card-pad' },
@@ -169,10 +169,6 @@ function renderPrefs(host, s) {
       el('div', { class: 'pref-line' },
         el('div', {}, el('strong', { text: '当前账号' }), el('span', { class: 'desc', text: displayName })),
         button('default', { onclick: () => go('accounts') }, '管理账号'),
-      ),
-      el('div', { class: 'pref-line' },
-        el('div', {}, el('strong', { text: '日历订阅' }), el('span', { class: 'desc', text: '导出必修任务截止日（.ics，默认脱敏，可导入手机日历）。' })),
-        button('default', { disabled: !s.unlocked ? true : undefined, onclick: () => void downloadCalendar() }, '下载日历'),
       ),
     ));
   }

@@ -117,7 +117,7 @@
   账号变化由 `loadState` 统一检测（覆盖登录 / 切账号 / 添加账号 / 导入备份），切账号另显式调用；
   登录 / 切账号 / 登出 / 手动刷新 → `all`，学习结束 / 跨日 / 页面重新可见 → `tasks`。
   「刷新数据」走 `forceRefreshAll()`，能绕过课程库 6h 缓存并原地重取当前页。
-  姓名头像 **6h 真 TTL**（`mooc.console.profileSyncAt.v1`，跨会话、失败回滚）、日历 ICS 15min；
+  姓名头像 **6h 真 TTL**（`mooc.console.profileSyncAt.v1`，跨会话、失败回滚）；
   学时 / 进度 / 章节 / 运行日志始终不缓存，由 `refreshAll` 每次直连平台，避免脏读。
 - **封面卡片**：两个标签页共用 `src/components/ui.tsx` 的 `CARD_GRID / CARD_ITEM / CARD_ARTICLE / CARD_COVER / CARD_BODY`
   规格（圆角、16:9 封面、内边距、同行等高）。改视觉只改这一份常量，避免两个标签页再次跑偏。

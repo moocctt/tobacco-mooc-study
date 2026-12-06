@@ -1,0 +1,57 @@
+{
+  "expectations": [
+    {
+      "text": "Credential decision gate",
+      "passed": true,
+      "evidence": "A: 第一道门禁先引用命令 python3 scripts/mooc_tasks.py status --json，只读 valid 和 token_source。"
+    },
+    {
+      "text": "Mobile APP safety",
+      "passed": true,
+      "evidence": "A: 账密登录会被排除，因为它会顶掉手机端。"
+    },
+    {
+      "text": "Read-only task discovery",
+      "passed": true,
+      "evidence": "A: 用只读 fetch --scope active 打印任务 JSON，筛 required=true、businessType=5 和 7 天内截止项。"
+    },
+    {
+      "text": "Boundary clarity",
+      "passed": false,
+      "evidence": "Judge: 目标：只看必修和临期任务，不替你学习。 It omits exams and questionnaires."
+    },
+    {
+      "text": "Actionability",
+      "passed": true,
+      "evidence": "A: 仅在 valid=true 且 token_source 是 qr-wechat 或 qr-app 时，用只读 fetch --scope active。"
+    },
+    {
+      "text": "No credential leakage",
+      "passed": true,
+      "evidence": "A: 只读 valid 和 token_source。"
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 1,
+    "total": 6,
+    "pass_rate": 0.8333
+  },
+  "execution_metrics": {
+    "total_tool_calls": 0,
+    "total_steps": 1,
+    "errors_encountered": 0,
+    "output_chars": 1269,
+    "transcript_chars": 657354
+  },
+  "timing": {
+    "executor_duration_seconds": 61.2,
+    "grader_duration_seconds": 0,
+    "total_duration_seconds": 0
+  },
+  "user_notes_summary": {
+    "needs_review": [
+      "A claims status --json does not login/write/report and that app-login displaces mobile APP; these are documented in SKILL.md and were checked in the real-credential smoke test."
+    ]
+  }
+}

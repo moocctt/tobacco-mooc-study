@@ -6,6 +6,7 @@
   "description": "烟草网络学院学习助手 —— 原生 MV3 浏览器扩展（无构建工具链, extension/ 即加载目标）",
   "scripts": {
     "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test": "vitest run",
     "test:e2e": "node tests/e2e/e2e.mjs",
     "dev": "sh scripts/dev-chrome.sh",

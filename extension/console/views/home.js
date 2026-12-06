@@ -41,13 +41,18 @@ function startApPoll(onChange) {
 }
 
 export function renderHome(host, s) {
-  if (!host.isConnected) { stopApPoll(); return; } // 宿主已脱离 DOM: 停轮询, 不再渲染死子树
+  // viewHost 跨路由只 replaceChildren, 永远 isConnected —— 必须按路由停轮询,
+  // 否则概览 DOM 会被轮询回调灌到别的路由页上（审计 P1-2）
+  if (!host.isConnected || getState().route !== 'report') { stopApPoll(); return; }
   const activeKey = s.accounts.find((a) => a.active)?.key || 'default';
   const sig = JSON.stringify([s.hours, s.rows, s.loading, s.runs, s.error, s.unlocked, s.history,
     s.accounts.map((a) => [a.key, a.active]), apStatus]);
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
-  startApPoll(() => renderHome(host, getState()));
+  startApPoll(() => {
+    if (getState().route !== 'report') { stopApPoll(); return; }
+    renderHome(host, getState());
+  });
   host.replaceChildren(homeView(s, activeKey));
 }
 

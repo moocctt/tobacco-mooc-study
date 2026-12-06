@@ -379,7 +379,7 @@ function qrPane(kind, handleDone) {
       const deadline = Date.now() + (d.ttl || 55000);
       while (Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, d.interval || 2000));
-        if (!alive) return;
+        if (gen !== myGen || !alive) return;   // 刷新/卸载后旧循环立刻退出（审计 P2-8）
         let r;
         try {
           r = await apiFetchCheck(kind, uuid);
@@ -387,7 +387,7 @@ function qrPane(kind, handleDone) {
           if (qr) { qr = { ...qr, note: `网络异常, 重试中…（build ${buildStamp()}）` }; render(); }
           continue;
         }
-        if (!alive) return;   // await 期间可能已登录成功 → 页面卸载
+        if (gen !== myGen || !alive) return;   // await 期间可能刷新或登录成功（审计 P2-8）
         if (r.done) { handleDone(r); return; }
         if (r.error) {
           // 平台按出口 IP 区分行为（境内直连可能对个别码 422）: 自动换新码重试 ≤2 次, 仍失败才停

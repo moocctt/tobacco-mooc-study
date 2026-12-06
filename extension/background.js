@@ -27,7 +27,8 @@ async function landedOn(tabId, targetId, timeoutMs = 1e4) {
   while (Date.now() < until) {
     try {
       const tab = await chrome.tabs.get(tabId);
-      if (landedUrlOk(String(tab?.url || ""), targetId)) return true;
+      const u = String(tab?.url || "");
+      if (!u || landedUrlOk(u, targetId)) return true;   // 无权限读 url = 不重复导航（审计 L5）
     } catch {
       return false;
     }
@@ -284,17 +285,24 @@ function scheduleExpiryCheck(tokens, now = Date.now()) {
   chrome.alarms.create(EXPIRY_ALARM, { when: now + delay });
 }
 let uiTimer = null;
+let uiCheckedAt = 0;
+let uiTrail = 0;
 const refreshChromeUi = () => {
   if (uiTimer) clearTimeout(uiTimer);
+  if (uiTrail) { clearTimeout(uiTrail); uiTrail = 0; }
   uiTimer = setTimeout(() => {
     uiTimer = null;
+    uiCheckedAt = Date.now();          // 打点放在真正绘制时（审计 B9: 前置位会让 UI 陈旧 60s）
     void paintChromeUi();
   }, 60);
 };
-let uiCheckedAt = 0;
 const maybeRefreshChromeUi = () => {
-  if (Date.now() - uiCheckedAt < 6e4) return;
-  uiCheckedAt = Date.now();
+  if (uiTimer) return;                 // 已排队待绘: 不必再排（也不再消耗节流窗口）
+  const wait = 6e4 - (Date.now() - uiCheckedAt);
+  if (wait > 0) {                      // 被节流丢弃的请求补尾沿, 不再永远不绘（审计 L2）
+    if (!uiTrail) uiTrail = setTimeout(() => { uiTrail = 0; refreshChromeUi(); }, wait);
+    return;
+  }
   refreshChromeUi();
 };
   refreshChromeUi();
@@ -414,10 +422,12 @@ const maybeRefreshChromeUi = () => {
       const doneSeen = globalThis.__apDoneSeen = globalThis.__apDoneSeen || {};
       const cid = String(msg.courseId || "");
       if (cid && doneSeen[cid] && Date.now() - doneSeen[cid] < 15e3) return;
-      if (cid) doneSeen[cid] = Date.now();
       const got0 = await chrome.storage.local.get(AP.tab);
       const apTab = Number(got0?.[AP.tab]) || 0;
       if (apTab && sender?.tab?.id && Number(sender.tab.id) !== apTab) return;
+      // 归属校验通过后才占位: 非属主消息不再烧掉窗口（审计 L1）
+      if (cid) doneSeen[cid] = Date.now();
+      for (const k in doneSeen) if (Date.now() - doneSeen[k] > 6e4) delete doneSeen[k];
       const got = await chrome.storage.local.get([AP.queue]);
       const queue = got?.[AP.queue] || [];
       const next = queue[0];
@@ -461,12 +471,15 @@ const maybeRefreshChromeUi = () => {
       try {
         const got = await chrome.storage.local.get([TOKENS_KEY, ACTIVE_KEY, "mooc.awaitImport", "mooc.importSuppressed"]);
         const tokens = got?.[TOKENS_KEY] || {};
-        const activeKey = got?.[ACTIVE_KEY] || Object.keys(tokens)[0];
-        const cur = tokens[activeKey];
+        // 不回退到 Object.keys(tokens)[0]: 否则会拿任意账号的令牌做比对,
+        // 既可能误丢抓到的令牌, 也可能把归属记错（审计 B8）
+        const activeKey = got?.[ACTIVE_KEY] || "";
+        const cur = activeKey ? tokens[activeKey] : null;
         // 已登出/已跳过自动导入: 不再收集令牌，避免明文副本长期驻留
         if (got?.["mooc.importSuppressed"]) return;
         // 已有有效登录态且不是「去官网登录」意图: 丢弃，否则每次官网心跳都会重写副本
-        if (cur?.access_token && !got?.["mooc.awaitImport"]) return;
+        const hasToken = Object.keys(tokens).some((k) => tokens[k]?.access_token);
+        if (!got?.["mooc.awaitImport"] && hasToken) return;   // 不猜账号也不再写明文副本（审计 L3）
         await chrome.storage.local.set({ "mooc.capturedToken": { token: msg.token, at: Date.now() } });
       } catch { /* 存储不可用: 忽略 */ }
     })();

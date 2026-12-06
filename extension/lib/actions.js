@@ -942,7 +942,9 @@ async function probeLibraryTypes(force = false) {
   };
   await Promise.all([worker(), worker(), worker()]);
   if (failed >= 3) return null;
-  const ids = [...ok, ...unknown].sort((a, b) => a - b);
+  // 探针失败 ≠ 该类型没有内容: 有 unknown 时不写缓存, 下次重新探（审计 C10）
+  if (unknown.length) return null;
+  const ids = ok.sort((a, b) => a - b);
   writeAvailTypes(ak, ids);
   return ids;
 }

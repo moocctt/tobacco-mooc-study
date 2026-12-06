@@ -276,7 +276,11 @@
     return t.slice(0, 40);
   };
   var norm = (s) => (s || "").replace(/\s+/g, " ").trim();
-  var visible = (el) => !!el && el.offsetParent !== null;
+  var visible = (el) => {   // offsetParent 对 position:fixed 恒 null（审计 M4）
+    if (!el || !el.getClientRects().length) return false;
+    const s = getComputedStyle(el);
+    return s.visibility !== "hidden" && s.display !== "none";
+  };
   var clickText = (re) => {
     const el = [...document.querySelectorAll("button, a, div, span")].find((x) => {
       const t = norm(x.textContent);
@@ -348,7 +352,7 @@
     try {
       const infoRes = await fetch(
         `/api/v1/course-study/course-front/info/${courseId}?source=1&type=1&_=${Date.now()}`,
-        { headers: h, credentials: "include" }
+        { headers: h, credentials: "include", signal: AbortSignal.timeout(8000) }
       );
       if (infoRes.status === 401) {
         saw401 = true;
@@ -367,6 +371,7 @@
         method: "POST",
         headers: { ...h, "Content-Type": "application/x-www-form-urlencoded" },
         credentials: "include",
+        signal: AbortSignal.timeout(8000),
         body: new URLSearchParams({ courseId, resourceIds: rid }).toString()
       });
       if (rowsRes.status === 401) {
@@ -383,6 +388,7 @@
           s.rate = Number(got.completedRate || 0);
         }
       }
+      saw401 = false;   // 平台已恢复: 清瞬时 401 标志（审计 M3）
       return secs;
     } catch {
       return null;
@@ -422,8 +428,9 @@
       if (Date.now() - lastGestureAt < 800) userPauseUntil = 0;
     });
   };
-  var ensurePlay = async (video) => {
-    if (video && !video.paused) return "playing";
+  var ensurePlay = async (video, opts) => {
+    // C8 的在播早退只防抖动; 缓冲停顿（paused=false 但时间不前进）必须 force 重拉（审计 H2）
+    if (!opts?.force && video && !video.paused) return "playing";
     const ctl = document.querySelector(".vjs-play-control");
     if (ctl && visible(ctl)) {
       ctl.click();
@@ -512,6 +519,7 @@
   var DOC_BOTTOM_HOLD_MS = 8e3;
   var DOC_STATE = { id: "", startedAt: 0, bottomAt: 0, max: 0 };
   var resetDocFails = () => {
+    ssSet("subjReloads", 0);   // 新一次值守清掉上一会话的 reload 额度（审计 M6）
     try {
       const del = [];
       for (let i = 0; i < sessionStorage.length; i++) {
@@ -762,6 +770,10 @@
           location.reload();
           return;
         }
+        if (ssGet("subjReloads") >= 6) {
+          setStatus("\u4E13\u9898\u9875\u5217\u8868\u52A0\u8F7D\u5931\u8D25: \u8BF7\u4EBA\u5DE5\u68C0\u67E5");   // 额度耗尽不再静默复读（审计 M6）
+          return;
+        }
         setStatus("\u7B49\u5F85\u4E13\u9898\u9875\u8BFE\u7A0B\u5217\u8868");
         return;
       }
@@ -848,7 +860,7 @@
       }
       if (lastCur >= 0 && cur - lastCur < 0.05) {
         if (movedAt && Date.now() - movedAt > 8e3) {
-          await ensurePlay(video);
+          await ensurePlay(video, { force: true });
           movedAt = Date.now();
           setStatus(`\u64AD\u653E\u505C\u987F ${pct}%, \u5DF2\u91CD\u65B0\u62C9\u8D77`);
         }
@@ -901,20 +913,23 @@
   var finishCourse = async (courseId, why) => {
     const api = globalThis.browser || globalThis.chrome;
     const subjectId = location.hash.match(SUBJECT_SECTION_RE)?.[1] || ssGetS(`subjOf:${courseId}`) || "";
+    // 专题详情页 COURSE_ID() 为空: 用专题 id 记账, 空串键会让下一门专题被误判已完成（审计 H1）
+    const key = courseId || subjectId || "";
+    if (!key) return;
     if (subjectId) {
-      if (ssGet(`done:${courseId}`) === 1) {
+      if (ssGet(`done:${key}`) === 1) {
         const secs2 = await fetchProgress(courseId);
         const done2 = allDoneByApi(secs2);
         const detail2 = done2 === null ? "" : done2 ? ", \u5E73\u53F0\u5DF2\u786E\u8BA4 100%" : "";
         setStatus(`\u4E13\u9898\u6240\u6709\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF08${why}${detail2}\uFF09\u2192 \u4E0B\u4E00\u95E8`);
         try {
-          await api?.runtime?.sendMessage?.({ type: "AUTOPILOT_COURSE_DONE", courseId, verified: done2 })?.catch?.(() => {
+          await api?.runtime?.sendMessage?.({ type: "AUTOPILOT_COURSE_DONE", courseId: key, verified: done2 })?.catch?.(() => {
           });
         } catch {
         }
         return;
       }
-      ssSet(`done:${courseId}`, 1);
+      ssSet(`done:${key}`, 1);
       setStatus("\u672C\u8282 100%, \u56DE\u4E13\u9898\u9875\u8FDB\u4E0B\u4E00\u8282");
       try {
         location.hash = subjectHash(subjectId);
@@ -922,14 +937,14 @@
       }
       return;
     }
-    if (ssGet(`done:${courseId}`) === 1) return;
-    ssSet(`done:${courseId}`, 1);
+    if (ssGet(`done:${key}`) === 1) return;
+    ssSet(`done:${key}`, 1);
     const secs = await fetchProgress(courseId);
     const done = allDoneByApi(secs);
     const detail = done === null ? "" : done ? ", \u5E73\u53F0\u5DF2\u786E\u8BA4 100%" : ", \u5E73\u53F0\u4ECD\u672A\u5168\u90E8\u5224\u5B9A\u5B8C\u6210";
     setStatus(`\u672C\u8BFE\u7ED3\u675F\uFF08${why}${detail}\uFF09\u2192 \u4E0B\u4E00\u95E8`);
     try {
-      await api?.runtime?.sendMessage?.({ type: "AUTOPILOT_COURSE_DONE", courseId, verified: done })?.catch?.(() => {
+      await api?.runtime?.sendMessage?.({ type: "AUTOPILOT_COURSE_DONE", courseId: key, verified: done })?.catch?.(() => {
       });
     } catch {
     }

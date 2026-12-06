@@ -38,6 +38,7 @@ function createBrowserApi({
     while (qrSessions.size > 200) qrSessions.delete(qrSessions.keys().next().value);
   };
   const reLoginFails = {};
+  const reLoginInflight = {};   // 并发 401 合并成一次重登（审计 A4: 平台单会话, 连登必有一个作废）
   const state = {
     accounts: [],
     // [{ key, username, displayName, active }]
@@ -231,38 +232,55 @@ function createBrowserApi({
       WebSocketImpl,
       sleepFn,
       reLogin: async () => {
-        const wall = (why) => {
-          void markNeedLogin(why, { account: acc.key });
-        };
-        if (reLoginFails[acc.key]) {
-          delete state.passwords[acc.key];
-          save();
-          wall("\u81EA\u52A8\u7EED\u671F\u5931\u8D25\uFF08\u5DF2\u505C\u6B62\u91CD\u8BD5\uFF09");
-          throw new Error("\u767B\u5F55\u6001\u5DF2\u5931\u6548\uFF08\u81EA\u52A8\u7EED\u671F\u5931\u8D25\uFF09\u3002\u8BF7\u5230\u300C\u8BBE\u7F6E\u2192\u8D26\u53F7\u300D\u9875\u79FB\u9664\u6B64\u8D26\u53F7\u540E\u91CD\u65B0\u6DFB\u52A0\uFF0C\u6216\u6539\u7528\u626B\u7801\u767B\u5F55");
-        }
-        const pw = state.passwords[acc.key];
-        if (!pw) {
-          const current = String(state.tokens[acc.key]?.access_token || "");
-          if (current && current === String(token?.access_token || "")) wall("\u5E73\u53F0\u62D2\u7EDD\u4E86\u5F53\u524D\u4EE4\u724C");
-          throw new Error("\u767B\u5F55\u6001\u5DF2\u5931\u6548, \u8BF7\u91CD\u65B0\u767B\u5F55");
-        }
-        say(`[\u51ED\u8BC1] ${acc.username} \u91CD\u65B0\u767B\u5F55 ...`);
+        // 同一账号并发 401: 共用同一个重登 Promise, 避免两客户端互相作废令牌（审计 A4）
+        const key = acc.key;
+        // 令牌已被并发方/ensureFresh 换过 → 复用, 绝不再登一次（平台单会话, 连登必作废一个）
+        const stale = String(token?.access_token || "");
+        const cur = String(state.tokens[key]?.access_token || "");
+        if (stale && cur && cur !== stale) return { ...state.tokens[key] };
+        const running = reLoginInflight[key];
+        if (running) return running;
+        const p = (async () => {
+          const wall = (why) => {
+            void markNeedLogin(why, { account: acc.key });
+          };
+          if (reLoginFails[acc.key]) {
+            delete state.passwords[acc.key];
+            save();
+            wall("\u81EA\u52A8\u7EED\u671F\u5931\u8D25\uFF08\u5DF2\u505C\u6B62\u91CD\u8BD5\uFF09");
+            throw new Error("\u767B\u5F55\u6001\u5DF2\u5931\u6548\uFF08\u81EA\u52A8\u7EED\u671F\u5931\u8D25\uFF09\u3002\u8BF7\u5230\u300C\u8BBE\u7F6E\u2192\u8D26\u53F7\u300D\u9875\u79FB\u9664\u6B64\u8D26\u53F7\u540E\u91CD\u65B0\u6DFB\u52A0\uFF0C\u6216\u6539\u7528\u626B\u7801\u767B\u5F55");
+          }
+          const pw = state.passwords[acc.key];
+          if (!pw) {
+            const current = String(state.tokens[acc.key]?.access_token || "");
+            if (current && current === String(token?.access_token || "")) wall("\u5E73\u53F0\u62D2\u7EDD\u4E86\u5F53\u524D\u4EE4\u724C");
+            throw new Error("\u767B\u5F55\u6001\u5DF2\u5931\u6548, \u8BF7\u91CD\u65B0\u767B\u5F55");
+          }
+          say(`[\u51ED\u8BC1] ${acc.username} \u91CD\u65B0\u767B\u5F55 ...`);
+          try {
+            const tok = await login({ username: acc.username, password: pw, fetchImpl, accountKey: acc.key });
+            delete tombstones[acc.key];   // 新令牌已落盘: 清墓碑（审计 P2-1）
+            state.tokens[acc.key] = { ...tok, obtainedAt: Date.now(), source: "password" };
+            void clearNeedLogin(acc.key);
+            reLoginFails[acc.key] = 0;
+            save();
+            return tok;
+          } catch (e) {
+            reLoginFails[acc.key] = 1;
+            delete state.passwords[acc.key];
+            dropTokenDeep(acc.key);
+            void dropCred(acc.key).catch(() => {
+            });
+            markNeedLogin("\u81EA\u52A8\u91CD\u65B0\u767B\u5F55\u5931\u8D25\uFF08\u5DF2\u505C\u6B62\u91CD\u8BD5\uFF09", { account: acc.key });
+            save();
+            throw e;
+          }
+        })();
+        reLoginInflight[key] = p;
         try {
-          const tok = await login({ username: acc.username, password: pw, fetchImpl, accountKey: acc.key });
-          state.tokens[acc.key] = { ...tok, obtainedAt: Date.now(), source: "password" };
-          void clearNeedLogin(acc.key);
-          reLoginFails[acc.key] = 0;
-          save();
-          return tok;
-        } catch (e) {
-          reLoginFails[acc.key] = 1;
-          delete state.passwords[acc.key];
-          dropTokenDeep(acc.key);
-          void dropCred(acc.key).catch(() => {
-          });
-          markNeedLogin("\u81EA\u52A8\u91CD\u65B0\u767B\u5F55\u5931\u8D25\uFF08\u5DF2\u505C\u6B62\u91CD\u8BD5\uFF09", { account: acc.key });
-          save();
-          throw e;
+          return await p;
+        } finally {
+          if (reLoginInflight[key] === p) delete reLoginInflight[key];
         }
       }
     });
@@ -353,6 +371,7 @@ function createBrowserApi({
       const existing = state.accounts.find((a) => a.key === username);
       if (existing) Object.assign(existing, { displayName: displayName || existing.displayName, avatar: avatar || existing.avatar });
       else state.accounts.push({ key: username, username, displayName, avatar });
+      delete tombstones[username];      // 加账号/导入后重登: 清墓碑（审计 P2-1）
       state.tokens[username] = { ...token, obtainedAt: Date.now(), source: "password" };
       void clearNeedLogin(username);
       state.passwords[username] = password;
@@ -726,8 +745,13 @@ function createBrowserApi({
           }
           continue;
         }
+        // ensureFresh 也走这里: 已被 401 路径换过令牌就不再登录（审计 P1-4）
+        const stale2 = String(token?.access_token || "");
+        const cur2 = String(state.tokens[acc.key]?.access_token || "");
+        if (stale2 && cur2 && cur2 !== stale2) { renewed.push(acc.key); continue; }
         try {
           const fresh = await login({ username: acc.username, password: pw, fetchImpl, accountKey: acc.key });
+          delete tombstones[acc.key];   // ensureFresh 换发成功: 清墓碑（审计 P2-1）
           state.tokens[acc.key] = { ...fresh, obtainedAt: Date.now(), source: "password" };
           void clearNeedLogin(acc.key);
           reLoginFails[acc.key] = 0;

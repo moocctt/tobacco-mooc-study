@@ -3,7 +3,7 @@
   "name": "烟草网络学院学习助手",
   "description": "在浏览器里查看学院的学习进度、任务清单与运行记录。",
   "version": "2.11.3",
-  "minimum_chrome_version": "106",
+  "minimum_chrome_version": "117",
   "homepage_url": "https://github.com/moocctt/tobacco-mooc-study",
   "permissions": ["storage", "alarms"],
   "optional_host_permissions": ["https://mooc.ctt.cn/*"],

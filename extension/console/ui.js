@@ -228,7 +228,7 @@ export function runChip(r) {
     onclick: () => openLog(r.id),
   },
     el('span', { class: 'cdot', style: { background: dotColor, animation: st === 'running' ? 'pop 1.4s var(--ease-out) infinite alternate' : '' } }),
-    el('span', { class: 'lbl', text: r.label.length > 18 ? `${r.label.slice(0, 18)}…` : r.label }),
+    el('span', { class: 'lbl', text: (String(r.label || '(未命名)')).length > 18 ? `${String(r.label).slice(0, 18)}…` : String(r.label || '(未命名)') }),
     el('span', { class: 'st', text: st === 'running' ? RUN_TEXT[st] : `${RUN_TEXT[st]} · ${fmtDur((r.endedAt || 0) - r.startedAt)}` }),
   );
   return chip;

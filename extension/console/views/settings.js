@@ -24,16 +24,19 @@ const MODES = [
 
 export function renderSettings(host, s) {
   const tab = TABS.some(([v]) => v === s.settingsTab) ? s.settingsTab : 'accounts';
-  if (host.dataset.sig === tab) return;
-  host.dataset.sig = tab;
+  if (host.dataset.sig !== tab) {          // 只有换 tab 才重建外壳（审计 P1-1）
+    host.dataset.sig = tab;
   const tabs = el('div', { class: 'tabs', role: 'tablist' });
   for (const [v, label] of TABS) {
     const b = el('button', { class: 'tab', role: 'tab', 'aria-selected': String(tab === v), text: label });
     b.addEventListener('click', () => setState({ settingsTab: v }));
     tabs.append(b);
   }
-  const body = el('div', {});
-  host.replaceChildren(el('div', { class: 'stack' }, tabs, body));
+    const body = el('div', { class: 'view-body' });
+    host.replaceChildren(el('div', { class: 'stack' }, tabs, body));
+  }
+  const body = host.querySelector('.view-body');
+  // 内层各自带指纹, 账号切换/登录墙变化时必须能刷新（审计 P1-1）
   if (tab === 'accounts') renderAccounts(body, s);
   else if (tab === 'about') renderAbout(body);
   else renderPrefs(body, s);

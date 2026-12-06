@@ -96,7 +96,7 @@ export function courseCard(r, unlocked, busy) {
   const art = el('div', { class: 'ph' });
   if (cover.img && !failedCovers.has(cover.img)) {
     const img = el('img', { src: cover.img, alt: r.name, loading: 'lazy' });
-    img.addEventListener('error', () => { failedCovers.add(cover.img); art.replaceChildren(coverPlaceholder(cover, r)); });
+    img.addEventListener('error', () => { if (failedCovers.size > 300) failedCovers.clear(); failedCovers.add(cover.img); art.replaceChildren(coverPlaceholder(cover, r)); });
     art.append(img);
   } else {
     art.append(coverPlaceholder(cover, r));
@@ -150,16 +150,19 @@ function coverPlaceholder(cover, r) {
 /* ── 任务页: 两 tab ────────────────────────────────────── */
 export function renderTasks(host, s) {
   const sig = s.tasksTab;
-  if (host.dataset.sig === sig) return;
-  host.dataset.sig = sig;
+  if (host.dataset.sig !== sig) {          // 只有换 tab 才重建外壳（审计 P1-1）
+    host.dataset.sig = sig;
   const tabs = el('div', { class: 'tabs', role: 'tablist' });
   for (const [v, label] of [['mine', '我的任务'], ['library', '课程库']]) {
     const b = el('button', { class: 'tab', role: 'tab', 'aria-selected': String(s.tasksTab === v), text: label });
     b.addEventListener('click', () => setState({ tasksTab: v }));
     tabs.append(b);
   }
-  const body = el('div', {});
-  host.replaceChildren(el('div', { class: 'stack' }, tabs, body));
+    const body = el('div', { class: 'view-body' });
+    host.replaceChildren(el('div', { class: 'stack' }, tabs, body));
+  }
+  const body = host.querySelector('.view-body');
+  // 内容每次都交给内层带指纹的渲染函数, 否则首帧后数据变化永远不上屏（审计 P1-1）
   if (s.tasksTab === 'library') renderLibrary(body, s);
   else renderTasksMine(body, s);
 }
@@ -527,7 +530,7 @@ function searchCard(r, s) {
   const art = el('div', { class: 'ph' });
   if (r.cover && !failedCovers.has(r.cover)) {
     const img = el('img', { src: r.cover, alt: r.name, loading: 'lazy' });
-    img.addEventListener('error', () => { failedCovers.add(r.cover); art.replaceChildren(searchCover(cover, r, ex)); });
+    img.addEventListener('error', () => { if (failedCovers.size > 300) failedCovers.clear(); failedCovers.add(r.cover); art.replaceChildren(searchCover(cover, r, ex)); });
     art.append(img);
   } else {
     art.append(searchCover(cover, r, ex));

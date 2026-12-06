@@ -461,11 +461,17 @@ export function runHours() {
       );
       startBtn.addEventListener('click', async () => {
         if (busy) return;
+        const v = input.value.trim() || 'auto';
+        // 非法目标在入口拦住: NaN 会让平台循环盲跑课程（审计 P2-2）
+        if (v !== 'auto' && !/^\d+(?:\.\d+)?$/.test(v)) {
+          toast('目标格式错误：请输入正数（可含小数）或 auto');
+          return;
+        }
         busy = true;
         startBtn.disabled = true;
         // startRun 成功时已 toast「已启动：补齐学时 ××」, 不重复报更模糊的「已提交」
         try {
-          await submitHours(input.value.trim() || 'auto');
+          await submitHours(v);
           close();
         } finally {
           busy = false;

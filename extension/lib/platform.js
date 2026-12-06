@@ -643,7 +643,7 @@ class PlatformClient {
       const loc = Math.min(total, total - rem + step);
       const [code, body] = MEDIA_TYPES.has(stype) ? library ? await this.commitVideoEnc(logId, step, loc, total) : await this.commitVideo(logId, step, loc, total) : library ? await this.commitDocEnc(logId, loc, sessionUuid) : await this.commitDoc(logId, loc);
       if (code !== 200) {
-        if (body && body.errorCode === 40909) {
+        if (body && Number(body.errorCode) === 40909) {
           await this.sleep(1e3);
           continue;
         }

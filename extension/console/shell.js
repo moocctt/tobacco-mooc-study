@@ -14,7 +14,7 @@ function accountAvatar(acc) {
   const name = acc ? (acc.displayName || acc.username) : '?';
   if (acc?.avatar && !failedAvatars.has(acc.avatar)) {
     const img = el('img', { src: acc.avatar, alt: name, title: name, class: 'avatar' });
-    img.addEventListener('error', () => { failedAvatars.add(acc.avatar); img.replaceWith(accountAvatar(acc)); });
+    img.addEventListener('error', () => { if (failedAvatars.size > 300) failedAvatars.clear(); failedAvatars.add(acc.avatar); img.replaceWith(accountAvatar(acc)); });
     return img;
   }
   return el('span', { class: 'avatar', title: name, text: initials(name) });

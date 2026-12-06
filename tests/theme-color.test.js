@@ -14,6 +14,8 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 check("版本升级到 0.0.26", has("// @version      0.0.26"));
 check("底部显示脚本版本", has('class="${prefix}-foot"') && has("油猴脚本 v${SCRIPT_VERSION}"));
 check("快刷主动风险提醒", !isFast || (has("\\u98CE\\u9669\\u63D0\\u793A") && has("\\u98CE\\u9669\\u81EA\\u62C5")));
+check("按钮悬浮/按下跟随主题色", has("--p-accent-hover") && has("background:var(--p-accent-hover)") && has("background:var(--p-accent-active)"));
+check("无写死绿色 hover", !has("#395b5b") && !has("#325151"));
 check("保留暖纸底", has("--p-bg:#fbf8f3"));
 check("保留平面面板", !has("backdrop-filter:blur"));
 check("存在导航栏取色函数", has("function headerColor(fallback)"));

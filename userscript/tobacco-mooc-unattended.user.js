@@ -745,7 +745,7 @@
     const P = `#${prefix}-box`;
     return `
 ${P},${P} *{box-sizing:border-box}
-${P}{--p-bg:#fbf8f3;--p-fg:#2a2521;--p-dim:#6e645a;--p-line:#e5ddd3;--p-header:#f2ece3;--p-log:#f6f1e9;--p-accent:#1a7f37;--p-on-accent:#fff;--p-font:${FONT_UI};background:var(--p-bg);border:1px solid var(--p-line);border-radius:12px;overflow:hidden;font:13px/1.55 var(--p-font);color:var(--p-fg);caret-color:var(--p-accent);-webkit-font-smoothing:antialiased}
+${P}{--p-bg:#fbf8f3;--p-fg:#2a2521;--p-dim:#6e645a;--p-line:#e5ddd3;--p-header:#f2ece3;--p-log:#f6f1e9;--p-accent:#1a7f37;--p-accent-hover:#166f31;--p-accent-active:#14602b;--p-on-accent:#fff;--p-font:${FONT_UI};background:var(--p-bg);border:1px solid var(--p-line);border-radius:12px;overflow:hidden;font:13px/1.55 var(--p-font);color:var(--p-fg);caret-color:var(--p-accent);-webkit-font-smoothing:antialiased}
 ${P} ::selection{background:rgba(66,102,102,.18)}
 ${P} .${prefix}-head{padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none;background:var(--p-header);color:var(--p-fg);border-bottom:1px solid var(--p-line)}
 ${P} .${prefix}-head:focus-visible{outline:2px solid var(--p-accent);outline-offset:-2px}
@@ -762,8 +762,8 @@ ${P} #${prefix}-status{margin-top:8px;font-size:13px;line-height:1.5;color:var(-
 ${P} .${prefix}-sub{margin-top:4px;font-size:12px;line-height:1.5;color:var(--p-dim);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 ${P} .${prefix}-btnwrap{padding:12px 12px 10px}
 ${P} #${prefix}-start{position:relative;overflow:hidden;display:flex;width:100%;align-items:center;justify-content:center;height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--p-accent);color:var(--p-on-accent);font:600 13px/1 ${FONT_UI};cursor:pointer;transition:background-color .15s ease}
-${P} #${prefix}-start:hover{background:#395b5b}
-${P} #${prefix}-start:active{background:#325151}
+${P} #${prefix}-start:hover{background:var(--p-accent-hover)}
+${P} #${prefix}-start:active{background:var(--p-accent-active)}
 ${P} #${prefix}-start:focus-visible{outline:2px solid var(--p-accent);outline-offset:2px}
 ${P} #${prefix}-start:disabled{background:var(--p-line);color:var(--p-dim);cursor:default}
 ${P} #${prefix}-start:disabled .${prefix}-track,${P} #${prefix}-start:disabled .${prefix}-fill{display:none}
@@ -1209,6 +1209,9 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
         if (key === last) return;
         last = key;
         box.style.setProperty("--p-accent", theme.bg);
+        // hover/active 跟随主题色派生，不再写死绿色（主题为红/橙时悬浮裂色）
+        box.style.setProperty("--p-accent-hover", shade(theme.bg, -12));
+        box.style.setProperty("--p-accent-active", shade(theme.bg, -20));
         box.style.setProperty("--p-on-accent", theme.light ? "#fff" : "#1f2328");
         if (page.bg) {
           box.style.setProperty("--p-bg", page.bg);

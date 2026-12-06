@@ -12,10 +12,13 @@ MAX_DESCRIPTION_CHARS = 1024
 FORBIDDEN = [
     (re.compile(r"BEGIN:VCALENDAR", re.I), "已删除的日历功能残留"),
     (re.compile(r"--format\s+ics", re.I), "已删除的 ICS 参数残留"),
+    (re.compile(r"--ics\b", re.I), "已删除的 ICS 参数残留"),
     (re.compile(r"publish_calendar", re.I), "已删除的日历发布残留"),
+    (re.compile(r"手机日历", re.I), "已删除的手机日历文案残留"),
     (re.compile(r"\b1[3-9]\d{9}\b"), "疑似真实手机号"),
     (re.compile(r"(?i)(password|token)\s*[:=]\s*[A-Za-z0-9+/=]{24,}"), "疑似真实凭据"),
 ]
+DOC_FILES = ["README.md", "assets/readme/source/gen_assets.py", "assets/readme/hero.svg"]
 
 
 def check(root: Path) -> list[str]:
@@ -46,6 +49,14 @@ def check(root: Path) -> list[str]:
     for pattern, label in FORBIDDEN:
         if pattern.search(text):
             errors.append(label)
+
+    for rel in DOC_FILES:
+        doc_file = root / rel
+        if doc_file.exists():
+            doc_text = doc_file.read_text(encoding="utf-8")
+            for pattern, label in FORBIDDEN:
+                if pattern.search(doc_text):
+                    errors.append(f"{rel}: {label}")
 
     for match in re.findall(r"@//([A-Za-z0-9_./-]+)", text):
         path = match.rstrip("/.")

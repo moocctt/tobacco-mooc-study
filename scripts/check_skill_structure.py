@@ -69,11 +69,35 @@ def check(root: Path) -> list[str]:
         ids = [e.get("id") for e in data.get("evals", [])]
         if len(ids) != len(set(ids)):
             errors.append("evals.json id 重复")
+        metadata_by_id: dict[int, dict] = {}
+        for meta_file in sorted((root / "evals").glob("*/eval_metadata.json")):
+            try:
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                errors.append(f"{meta_file.relative_to(root)} 非法 JSON: {exc}")
+                continue
+            eval_id = meta.get("eval_id")
+            if not isinstance(eval_id, int):
+                errors.append(f"{meta_file.parent.name} eval_id 非法")
+                continue
+            if eval_id in metadata_by_id:
+                errors.append(f"eval_metadata eval_id 重复: {eval_id}")
+            metadata_by_id[eval_id] = meta
+            if not meta.get("eval_name") or not meta.get("prompt"):
+                errors.append(f"eval {eval_id} metadata 缺少 eval_name/prompt")
+            if not isinstance(meta.get("assertions"), list):
+                errors.append(f"eval {eval_id} assertions 必须是列表")
         for item in data.get("evals", []):
+            eval_id = item.get("id")
             if not item.get("prompt") or not item.get("expected_output"):
-                errors.append(f"eval {item.get('id')} 缺少 prompt/expected_output")
+                errors.append(f"eval {eval_id} 缺少 prompt/expected_output")
             if not item.get("expectations"):
-                errors.append(f"eval {item.get('id')} 无 expectations")
+                errors.append(f"eval {eval_id} 无 expectations")
+            meta = metadata_by_id.get(eval_id)
+            if meta is None:
+                errors.append(f"eval {eval_id} 缺少 eval_metadata.json")
+            elif meta.get("prompt") != item.get("prompt"):
+                errors.append(f"eval {eval_id} metadata prompt 与 evals.json 不一致")
 
     return errors
 

@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-"""三分支功能对齐（cli 分支）：F4 今日额度记账、F10 日历导出、F8 RESULT 行。
+"""三分支功能对齐（cli 分支）：F4 今日额度记账、F8 RESULT 行、课程库检索。
 
 TDD：先写（红）→ 移植实现（绿）。
 """
@@ -110,8 +109,9 @@ def test_search_courses_queries_both_types(monkeypatch):
     calls = []
 
     def fake(method, path, params=None, data=None):
-        calls.append(params or {})
-        return 200, {"items": [{"id": f"id{params['type']}", "name": "课",
+        p = params or {}
+        calls.append(p)
+        return 200, {"items": [{"id": f"id{p['type']}", "name": "课",
                                 "courseHour": 2.0}]}
 
     monkeypatch.setattr(b, "_req", fake)
@@ -136,9 +136,10 @@ def test_search_courses_paginates(monkeypatch):
              3: {"items": [{"id": "a3", "name": "课3", "courseHour": 1}], "recordCount": 3}}
 
     def fake(method, path, params=None, data=None):
-        if params["type"] != 0:
+        p = params or {}
+        if p["type"] != 0:
             return 200, {"items": [], "recordCount": 0}
-        return 200, pages.get(params["page"], {"items": [], "recordCount": 0})
+        return 200, pages.get(p["page"], {"items": [], "recordCount": 0})
 
     monkeypatch.setattr(b, "_req", fake)
     rows = b.search_courses("消防", 1)

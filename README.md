@@ -46,7 +46,7 @@ uv run python mooc_tui.py           # 图形界面（手机上也能用，窄屏
 | 学完所有未完成 | `mooc_auto_study.py --todo` |
 | 补学时到要求线 | `mooc_auto_study.py --hours auto`（或 `--hours 8`） |
 | 只学今天的量 | `mooc_auto_study.py --today`（按工作档位容量扣当日已学） |
-| 导出必修截止日 | `mooc_auto_study.py --ics mooc.ics` |
+| 导出任务清单 | `tobacco.py report --format md` |
 | 只体检不上报 | 任意命令加 `--dry-run` |
 
 ## TUI

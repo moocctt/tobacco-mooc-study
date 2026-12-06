@@ -69,5 +69,5 @@
 
 ## 十、联系方式
 
-- 问题反馈：https://github.com/gandli/tobacco-mooc-study/issues
+- 问题反馈：https://github.com/moocctt/tobacco-mooc-study/issues
 - 政策变更会在本文件与商店隐私政策页同步更新

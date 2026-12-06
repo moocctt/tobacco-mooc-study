@@ -93,10 +93,10 @@ function renderAbout(host) {
   let ver = 'dev';
   try { ver = chrome.runtime.getManifest().version; } catch { /* 非扩展环境 */ }
   const link = el('a', {
-    href: 'https://github.com/gandli/tobacco-mooc-study',
+    href: 'https://github.com/moocctt/tobacco-mooc-study',
     target: '_blank', rel: 'noopener noreferrer',
     style: { color: 'var(--brand)' },
-  }, 'github.com/gandli/tobacco-mooc-study');
+  }, 'github.com/moocctt/tobacco-mooc-study');
   host.replaceChildren(el('div', { class: 'stack' },
     el('section', { class: 'card card-pad' },
       el('h2', { style: { marginBottom: '8px', color: 'var(--ink)', fontSize: '15px' }, text: '关于' }),

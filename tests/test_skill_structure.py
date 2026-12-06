@@ -9,6 +9,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / "scripts" / "check_skill_structure.py"
 META_FILE = "evals/eval-1/eval_metadata.json"
+DOC_FILE = "README.md"
 
 
 def run_check(root: Path) -> subprocess.CompletedProcess[str]:
@@ -99,3 +100,12 @@ def test_metadata_prompt_mismatch_fails(tmp_path: Path):
     result = run_check(root)
     assert result.returncode == 1
     assert "eval 1 metadata prompt 与 evals.json 不一致" in result.stderr
+
+
+def test_stale_calendar_doc_fails(tmp_path: Path):
+    root = tmp_path / "skill"
+    make_skill(root)
+    (root / DOC_FILE).write_text("用 --ics 导出", encoding="utf-8")
+    result = run_check(root)
+    assert result.returncode == 1
+    assert "README.md: 已删除的 ICS 参数残留" in result.stderr

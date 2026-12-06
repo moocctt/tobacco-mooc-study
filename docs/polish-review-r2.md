@@ -36,7 +36,7 @@
 | S2-10 | P2 | engine.ts undoneTasks | seen 跨 businessType 共享，而 recordCount 是单 bt 口径 → 提前断页漏任务 | ✅ 每 bt 独立 seen；recordCount 终止同加 `total > 0` 守卫 |
 | S2-11 | P2 | app.ts 错误兜底 | 畸形 JSON 请求（express 自带 400 属性）被兜成 500 | ✅ `entity.parse.failed`/status 400 → 返 400 |
 | S2-12 | P2 | app.ts | 无 frame 防护头：控制台含启动引擎/解绑等点击型操作，可被 iframe 套壳 | ✅ `X-Frame-Options: DENY` 中间件 |
-| S2-13 | P2 | server/tests | runner.ts 零测试覆盖（第一轮风险最高的 startRun 占位/回滚/stop 窗口无用例）；buildIcs 组合契约只靠 mock 后人眼 | 📋 建议后续：补 startRun 并发/回滚/stop 窗口用例（mock prisma + platformToken） |
+| S2-13 | P2 | server/tests | runner.ts 零测试覆盖（第一轮风险最高的 startRun 占位/回滚/stop 窗口无用例） | 📋 建议后续：补 startRun 并发/回滚/stop 窗口用例（mock prisma + platformToken） |
 
 ## 上轮留档项处理结论（本轮落地 5 项，S-14 维持）
 

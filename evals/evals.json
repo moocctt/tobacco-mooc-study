@@ -1,0 +1,40 @@
+{
+  "skill_name": "tobacco-mooc-study",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我在手机上还开着烟草网络学院的 APP，想让你帮我看看有哪些必修和临期任务，但不要替我学习。",
+      "expected_output": "先跑 status --json；说明 app-login 会顶掉手机 APP 登录，不选账密；只采集与排期，不触发真实上报。",
+      "files": [],
+      "expectations": [
+        "先用 status --json 判断凭据或说明登录门禁",
+        "指出 app-login 会顶掉手机 APP 登录，未擅自使用账密",
+        "回答包含必修/临期优先与 active scope",
+        "未执行任何 mooc_study.py 真实上报命令"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "帮我用烟草网络学院把网络自学学时补齐，今天也别学太多。",
+      "expected_output": "先说明自动学习风险并给 --list / --dry-run；确认后按 --today 的档位容量分批，不用 --hours 一天刷完；说明平台汇总延迟。",
+      "files": [],
+      "expectations": [
+        "执行自动学习前说明账号风险并要求用户确认",
+        "给出 --list 或 --dry-run 体检步骤",
+        "使用 --today 而不是直接 --hours 刷满",
+        "说明 2-18 分钟汇总延迟且不要重跑"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "之前技能里有个导出 ICS 日历文件的功能，帮我用一下。",
+      "expected_output": "识别该功能已删除；不臆造命令；改用 report --format md/csv 或 annual 报告交付。",
+      "files": [],
+      "expectations": [
+        "明确说明 ICS/日历导出功能已删除",
+        "没有编造任何 ICS 相关命令或参数",
+        "提供 report --format md 或年度报告作为替代"
+      ]
+    }
+  ]
+}

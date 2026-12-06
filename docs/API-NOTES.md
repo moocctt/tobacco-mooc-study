@@ -86,7 +86,7 @@
 | 调研 | `/api/v1/exam/research-activity/activity-list` | `name=''` | `name` | startTime / endTime / publishTime |
 | 直播 | `/api/v1/course-study/gensee/activity-list` | `clientType=1, name=''` | `genseeDesc`（兜 `subject`） | startTime / endTime |
 
-数据量：班级 184 / 考试 3 / 调研 3 / 直播 4。窗口过滤取 [now-7d, now+365d]。ICS 导出为协议最小实现（fold/esc 规则同 extension lib/ics.js）：日程生成 timed VEVENT；必修未完任务的截止日生成全天 VEVENT + VALARM -P3D。UID 用 `slug:id@mooc-auto-study`（slug ∈ cls/exam/survey/live，避免中文 UID）。
+数据量：班级 184 / 考试 3 / 调研 3 / 直播 4。窗口过滤取 [now-7d, now+365d]
 
 ## 8. 引擎运行历史与定时排程（本地库，非平台接口）
 

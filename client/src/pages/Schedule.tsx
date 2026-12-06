@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Skeleton, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
+import { Alert, Card, Skeleton, Table, Tag, Typography } from 'antd';
 import { api, type ScheduleItem } from '../lib/api';
 import type { ColumnsType } from 'antd/es/table';
 
@@ -36,13 +35,9 @@ export default function Schedule() {
   const upcoming = items.filter((x) => (x.start ?? x.end ?? 0) > Date.now()).length;
   return (
     <div>
-      <Card size="small" title="日程 · 班级 / 考试 / 调研 / 直播" extra={
-        <Button icon={<DownloadOutlined />} size="small">
-          <a href="/api/ics" download style={{ color: 'inherit', textDecoration: 'none' }}>下载日历 (.ics)</a>
-        </Button>
-      }>
+      <Card size="small" title="日程 · 班级 / 考试 / 调研 / 直播">
         <Typography.Text type="secondary">
-          近 7 天与未来一年的平台活动{sched.isPending ? '，加载中…' : `，共 ${items.length} 项（其中 ${upcoming} 项未开始）`}。日历文件含必修任务截止提醒，可导入 Outlook / 手机日历。
+          近 7 天与未来一年的平台活动{sched.isPending ? '，加载中…' : `，共 ${items.length} 项（其中 ${upcoming} 项未开始）`}。
         </Typography.Text>
         <div style={{ marginTop: 12 }}>
           {sched.isPending && <Skeleton active paragraph={{ rows: 5 }} />}

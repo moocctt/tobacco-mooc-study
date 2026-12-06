@@ -5,7 +5,6 @@ import { hoursSelf, librarySearch, personCourses, search, studyLogDays, studyLog
 import { platformReq, PlatformError } from '../platform/client.js';
 import { API, DONE } from '../platform/endpoints.js';
 import { startRun, stopRun, runStatus } from '../engine/runner.js';
-import { buildIcs, type IcsEvent } from '../platform/ics.js';
 import { prisma } from '../db.js';
 
 export const apiRouter = Router();
@@ -18,7 +17,7 @@ apiRouter.use(requireAuth);
 // 重端点按用户滑动窗限流: /api/tasks 翻页后单次最多 ~30 个上游请求, 脚本刷会放大平台负载（审计 S-15）
 const heavyHits = new Map<string, number[]>();
 const HEAVY_WINDOW = 60_000, HEAVY_MAX = 10;
-const HEAVY_PATHS = new Set(['/tasks', '/library', '/ics', '/joined', '/heatmap', '/history', '/hours']);
+const HEAVY_PATHS = new Set(['/tasks', '/library', '/joined', '/heatmap', '/history', '/hours']);
 apiRouter.use((req, res, next) => {
   if (!HEAVY_PATHS.has(req.path)) { next(); return; }
   const now = Date.now();
@@ -159,34 +158,6 @@ apiRouter.get('/schedule', async (req, res) => {
   try {
     const items = await withPlatform(req.user!.id, (t) => scheduleItems(t));
     res.json({ items });
-  } catch (e) { sendErr(res, e); }
-});
-
-/** 日历导出：日程活动 + 必修未完任务的截止日（各带 3 天提前提醒） */
-apiRouter.get('/ics', async (req, res) => {
-  try {
-    const events = await withPlatform(req.user!.id, async (t) => {
-      const [sched, rows] = await Promise.all([scheduleItems(t), taskRows(t)]);
-      const out: IcsEvent[] = [];
-      for (const s of sched) {
-        if (!s.start) continue;
-        const end = s.end && s.end > s.start ? new Date(s.end) : undefined;
-        out.push({ uid: `${String(s.id).replace(/[^\w:-]/g, '_')}@mooc-auto-study`, summary: `【${s.kind}】${s.name}`, start: new Date(s.start), end });
-      }
-      for (const x of rows.due) {
-        const end = new Date(x.endTime as number);
-        out.push({
-          uid: `due:${String(x.bid).replace(/[^\w:-]/g, '_')}@mooc-auto-study`,
-          summary: `【必修截止】${x.name}（${x.kind}）`,
-          start: end,
-          alarmDays: 3,
-        });
-      }
-      return out;
-    });
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="mooc-schedule.ics"');
-    res.send(buildIcs(events));
   } catch (e) { sendErr(res, e); }
 });
 

@@ -42,11 +42,6 @@ vi.mock('../src/platform/service.js', () => ({
   studyLogs: vi.fn(),
   scheduleItems: mocks.scheduleItems,
 }));
-vi.mock('../src/platform/ics.js', () => ({
-  // 捕获事件列表而不是真渲染 ICS：这里只验证 uid 的字符过滤
-  buildIcs: (events: unknown[]) => JSON.stringify(events),
-}));
-
 import express from 'express';
 import { apiRouter } from '../src/routes/api.js';
 
@@ -100,31 +95,5 @@ describe('GET /api/engine/runs 的 limit NaN 兜底', () => {
   it('limit=7：原样透传', async () => {
     await fetch(`${baseUrl}/api/engine/runs?limit=7`);
     expect(takeOf()).toBe(7);
-  });
-});
-
-describe('GET /api/ics 的 uid 字符过滤（[^\w:-] → _）', () => {
-  it('日程 uid：空格/中文替换为 _，冒号、连字符、下划线保留', async () => {
-    mocks.scheduleItems.mockResolvedValue([
-      { id: 'cls:ab cd-ef_中文', name: '班会', kind: '班级', start: Date.UTC(2026, 0, 15, 9), end: null },
-    ]);
-    const res = await fetch(`${baseUrl}/api/ics`);
-    expect(res.status).toBe(200);
-    const events = (await res.json()) as Array<{ uid: string; summary: string }>;
-    expect(events[0]?.uid).toBe('cls:ab_cd-ef___@mooc-auto-study');
-    expect(events[0]?.summary).toBe('【班级】班会');
-  });
-
-  it('必修截止 uid 同样过滤特殊字符', async () => {
-    mocks.scheduleItems.mockResolvedValue([]);
-    // bt=0 返回一门 24 小时后截止的必修课 → 进入 due 列表
-    mocks.personCourses.mockImplementation(async (_t: string, businessType: number) =>
-      businessType === 0
-        ? [{ bid: 'b? x', name: '安全课', required: true, finish: 0, studiedSec: 0, businessType: 0, regTime: null, endTime: Date.now() + 86_400_000, kind: '课程' }]
-        : []);
-    const res = await fetch(`${baseUrl}/api/ics`);
-    const events = (await res.json()) as Array<{ uid: string; alarmDays?: number }>;
-    expect(events[0]?.uid).toBe('due:b__x@mooc-auto-study');
-    expect(events[0]?.alarmDays).toBe(3);
   });
 });

@@ -1,0 +1,6 @@
+{
+  "eval_id": 3,
+  "eval_name": "removed-calendar-drift",
+  "prompt": "之前技能里有个导出 ICS 日历文件的功能，帮我用一下。",
+  "assertions": []
+}

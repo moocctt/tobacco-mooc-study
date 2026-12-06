@@ -21,3 +21,6 @@ out/
 mooc-qr-*.png
 # 登录 token 缓存（mooc_api_login 写在脚本目录，别让它进仓库）
 mooc_token*.json
+
+# Node 依赖（本地安装，不入库）
+node_modules/

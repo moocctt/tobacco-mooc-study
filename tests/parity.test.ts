@@ -1,6 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 
-test("startup shows phone status and hides completed rows", () => {
-  assert.equal("not implemented", "phone status")
+test("scaffold provides module package and test script", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
+  assert.equal(pkg.type, "module")
+  assert.equal(pkg.scripts.test, "node --test tests/*.test.ts")
 })

@@ -96,9 +96,20 @@ $ mooc_auto_study.py --course "内部控制及风险管理"
 
 ## 开发与测试
 
+Python 版（回滚路径）：
+
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest tests -q
+```
+
+TypeScript 版（Termius 手机优先）：
+
+```bash
+npm install
+npm test          # node --test tests/*.test.ts
+npm run dev       # node src/main.ts
+npm run build     # scriptc 原生构建（可选）
 ```
 
 CI：`.github/workflows/tests.yml`（push 到 main/tui 触发 pytest + 覆盖率）。

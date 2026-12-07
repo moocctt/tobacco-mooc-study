@@ -1,6 +1,5 @@
 import type { Key } from "tui"
 import type { AppState } from "./state.ts"
-import { log } from "./state.ts"
 import { menuActionForDigit } from "./menu.ts"
 
 export interface KeyHandlerDeps {
@@ -32,15 +31,38 @@ export function handleKey(key: Key, deps: KeyHandlerDeps): boolean {
 
   if (state.input.visible) {
     if (key.name === "escape") {
-      state.input.visible = false
-      state.input.value = ""
+      void deps.onAction("escape", key)
       return true
     }
     if (key.name === "enter") {
       void deps.onAction(`submit:${state.input.mode}`, key)
       return true
     }
-    return false
+    if (key.name === "backspace") {
+      state.input.value = state.input.value.slice(0, -1)
+      return true
+    }
+    if (key.name === "paste" && key.text) {
+      state.input.value += key.text
+      return true
+    }
+    if (key.text && key.text.length === 1) {
+      console.log("DEBUG append", JSON.stringify(key.text), state.input.visible)
+      state.input.value += key.text
+      return true
+    }
+    return true
+  }
+
+  if (state.overlay.kind === "confirm") {
+    if (c === "enter") void deps.onAction("confirm-yes", key)
+    else if (c === "escape") void deps.onAction("confirm-no", key)
+    return true
+  }
+
+  if (state.overlay.kind === "sections" || state.overlay.kind === "logs") {
+    if (c === "escape" || c === "q") void deps.onAction("escape", key)
+    return true
   }
 
   switch (c) {
@@ -51,18 +73,23 @@ export function handleKey(key: Key, deps: KeyHandlerDeps): boolean {
       state.overlay = { kind: "menu" }
       return true
     case "q":
-      state.exitCode = 0
-      return true
     case "s":
+    case "study":
     case "a":
+    case "studyAll":
     case "h":
+    case "hours":
     case "/":
+    case "filter":
     case "d":
     case "u":
+    case "user":
     case "o":
     case "x":
     case "n":
+    case "addAccount":
     case "Q":
+    case "qrLogin":
     case "enter":
     case "escape":
     case "down":
@@ -73,15 +100,15 @@ export function handleKey(key: Key, deps: KeyHandlerDeps): boolean {
       return true
     case "1":
       state.filterKey = ""
-      log(state, "筛选 全部")
+      void deps.onAction("log:筛选 全部")
       return true
     case "2":
       state.filterKey = "必修"
-      log(state, "筛选 必修")
+      void deps.onAction("log:筛选 必修")
       return true
     case "3":
       state.filterKey = "今日"
-      log(state, "筛选 今日")
+      void deps.onAction("log:筛选 今日")
       return true
     default:
       return false

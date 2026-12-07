@@ -22,6 +22,8 @@ export function view(state: AppState): (frame: Frame) => void {
     line(frame, 0, `自学 ${Number(state.hours?.hourSelf ?? 0).toFixed(1)}/${state.hours?.requireCourseHour ?? 0}  面授 ${state.hours?.hourTrain ?? 0}/${state.hours?.requireClassHour ?? 0}${state.dryRun ? "  DRY-RUN" : ""}`)
     line(frame, 1, status)
     line(frame, 2, "1全部 2必修 3今日 /筛选")
+    const lastLog = state.logs.at(-1)
+    if (lastLog) line(frame, 3, lastLog.slice(0, Math.max(0, columns - 1)))
 
     if (state.overlay.kind === "menu") {
       text(frame, 2, 3, "菜单")

@@ -9,13 +9,13 @@ export class FakeStudyGateway {
   ] as TaskRow[]
   calls: string[] = []
 
-  async hoursSelf() { return this.hours }
-  async allViewItems() { return [...this.rows] }
-  async sections() { return { sections: [], register: false, versionId: "" } }
+  async hoursSelf() { this.calls.push("hoursSelf"); return this.hours }
+  async allViewItems() { this.calls.push("allViewItems"); return [...this.rows] }
+  async sections() { this.calls.push("sections"); return { sections: [], register: false, versionId: "" } }
   async runCourse(id: string) { this.calls.push(`runCourse:${id}`) }
   async runTodo() { this.calls.push("runTodo") }
   async runHours(target: string) { this.calls.push(`runHours:${target}`) }
-  async courseLogs() { return [] }
+  async courseLogs(type: number) { this.calls.push(`courseLogs:${type}`); return [] }
   todayCapacity() { return { cap: 8, used: 3 } }
   todayUsed() { return 3 }
   async resolveUser(arg?: string) { return arg || "admin" }

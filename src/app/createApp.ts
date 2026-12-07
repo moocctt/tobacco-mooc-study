@@ -5,6 +5,7 @@ import { createInitialState, log, type AppState } from "./state.ts"
 import { view } from "./view.ts"
 import { handleKey } from "./keys.ts"
 import type { MenuItem } from "./menu.ts"
+import { runAction } from "./actions.ts"
 
 export interface CreateAppOptions {
   gateway: StudyGateway
@@ -43,32 +44,6 @@ export function createApp(options: CreateAppOptions): CreatedApp {
     redraw()
   }
 
-  const defaultAction = (action: string, _key?: Key) => {
-    switch (action) {
-      case "dryrun":
-        state.dryRun = !state.dryRun
-        state.overlay = { kind: "none" }
-        log(state, state.dryRun ? "DRY-RUN 已开启" : "DRY-RUN 已关闭")
-        return
-      case "sort":
-        state.sortMode = (state.sortMode + 1) % 5
-        state.overlay = { kind: "none" }
-        return
-      case "toggleDone":
-        state.showDone = !state.showDone
-        state.overlay = { kind: "none" }
-        return
-      case "close":
-        state.overlay = { kind: "none" }
-        return
-      default:
-        if (action.startsWith("submit:")) {
-          state.input.visible = false
-          state.input.value = ""
-        }
-    }
-  }
-
   const app: CreatedApp = {
     state,
     ready,
@@ -79,7 +54,7 @@ export function createApp(options: CreateAppOptions): CreatedApp {
     keys: (key) => handleKey(key, {
       state,
       onRefresh: refresh,
-      onAction: (action, k) => app.action?.(action, k) ?? defaultAction(action, k),
+      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
     }),
   }
 

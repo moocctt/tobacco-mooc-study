@@ -1,11 +1,16 @@
 import { type Frame, split, text } from "tui"
 import type { AppState } from "./state.ts"
+import type { Hours, HoursSnapshot } from "../backend/types.ts"
 import { countsOf, hoursText, layoutFor, sortRows, visibleRows } from "./selectors.ts"
 import { MENU_ITEMS } from "./menu.ts"
+import { qrAscii } from "../backend/qr.ts"
 
 function clip(value: string, width: number): string {
   return Array.from(value).slice(0, Math.max(0, width)).join("")
 }
+
+const zero = 0 as Hours
+const EMPTY_HOURS: HoursSnapshot = { hourSelf: zero, requireCourseHour: zero, hourTrain: zero, requireClassHour: zero }
 
 function line(frame: Frame, y: number, value: string, x = 0): void {
   text(frame, x, y, clip(value, frame.rect.columns - x))
@@ -16,7 +21,7 @@ export function view(state: AppState): (frame: Frame) => void {
     const { columns, rows } = frame.rect
     const counts = countsOf(state.allRows)
     const quota = { cap: 8, used: 3 }
-    const status = hoursText(state.hours ?? { hourSelf: 0, requireCourseHour: 0, hourTrain: 0 }, quota, state.dryRun, counts)
+    const status = hoursText(state.hours ?? EMPTY_HOURS, quota, state.dryRun, counts)
     const mode = layoutFor(frame.rect)
 
     if (rows < 14) {
@@ -40,6 +45,13 @@ export function view(state: AppState): (frame: Frame) => void {
       const qr = state.overlay
       text(frame, 2, 3, `二维码 ${qr.channel === "app" ? "APP" : "微信"} ${qr.invert ? "反色" : "正色"}`)
       text(frame, 2, 4, qr.note)
+      const png = qr.pngs[qr.channel]
+      if (png && png.length) {
+        const lines = qrAscii(png, Math.max(8, columns - 4), qr.invert).split("\n")
+        const available = Math.max(0, rows - 6)
+        if (lines.length > available) text(frame, 2, 5, "码过高，按 o 看 PNG")
+        lines.slice(0, available).forEach((value, i) => text(frame, 2, 6 + i, value))
+      }
       return
     }
 

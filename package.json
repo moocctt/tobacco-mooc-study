@@ -2,18 +2,27 @@
   "name": "tobacco-mooc-tui",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "test": "node --test tests/*.test.ts",
     "dev": "node src/main.ts",
-    "build": "scriptc build src/main.ts",
+    "build": "scriptc build src/main.ts -o out/tui",
     "test:coverage": "node --test --test-timeout=10000 --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/*.test.ts"
   },
   "dependencies": {
-    "pngjs": "^7.0.0",
-    "tui": "latest"
+    "pngjs": "7.0.0",
+    "tui": "0.3.0"
   },
   "devDependencies": {
-    "c8": "^12.0.0",
-    "scriptc": "latest"
+    "@types/pngjs": "6.0.5",
+    "scriptc": "0.5.1"
+  },
+  "optionalDependencies": {
+    "@scriptc/libnode-darwin-arm64": "0.5.1",
+    "@scriptc/libnode-darwin-x64": "0.5.1",
+    "@scriptc/libnode-linux-x64-gnu": "0.5.1",
+    "@scriptc/libnode-linux-arm64-gnu": "0.5.1"
   }
 }

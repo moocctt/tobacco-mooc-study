@@ -30,11 +30,11 @@ async function report(deps: LearningDeps, courseId: string, sectionId: string, s
   if (deps.dryRun) return
   const path = type === 5 || type === 6 ? "video-progress" : "doc-progress"
   const data = type === 5 || type === 6
-    ? { encrypt: "false", studyTime: step, lessonLocation: step, resourceTotalTime: step, flush: final ? "true" : "false" }
-    : { encrypt: "false", lessonLocation: 999 }
+    ? new URLSearchParams({ encrypt: "false", studyTime: String(step), lessonLocation: String(step), resourceTotalTime: String(step), flush: final ? "true" : "false" })
+    : new URLSearchParams({ encrypt: "false", lessonLocation: "999" })
   await apiFetch(deps, `/api/v1/course-study/course-front/${path}`, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(data as Record<string, string>).toString(),
+    body: data.toString(),
   })
   await apiFetch(deps, "/api/v1/course-study/course-front/course-progress-update", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },

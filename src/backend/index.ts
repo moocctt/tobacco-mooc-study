@@ -1,4 +1,4 @@
-import type { CourseLog, StudyGateway, TaskRow } from "./types.ts"
+import type { CourseId, CourseLog, StudyGateway, TaskRow } from "./types.ts"
 import { createAuth, resolveUser, addAccount, credentialsFor, type AuthFS, type Token } from "./auth.ts"
 import { fetchHours, recordHours, todayUsed } from "./hours.ts"
 import { fetchAllViewItems } from "./tasks.ts"
@@ -25,7 +25,6 @@ function learningDeps(deps: GatewayDeps, http: { fetchImpl: typeof fetch; token:
   return {
     fetchImpl: http.fetchImpl, token: http.token, refresh: http.refresh,
     log: () => {},
-    mode: opts?.mode ?? "auto",
     dryRun: opts?.dryRun ?? false,
     now: deps.now,
     sections: (courseId) => fetchSections(http, courseId).then((r) => r.sections),
@@ -64,7 +63,11 @@ export function createStudyGateway(deps: GatewayDeps): StudyGateway {
     async runHours(target, opts) {
       const rows: TaskRow[] = await fetchAllViewItems(http)
       const courses = rows.filter((row) => row.runnable).map((row) => ({ bid: row.bid, hours: Number(row.hours) }))
-      return runHours(learningDeps(deps, http, opts), target, courses)
+      const selected = await runHours(learningDeps(deps, http, opts), target, courses)
+      for (const course of selected) {
+        await runCourse(learningDeps(deps, http, opts), course.bid as CourseId)
+      }
+      return selected
     },
     async courseLogs(businessType, days) {
       const [a, b] = await Promise.all([fetchLogs(http, 0, days), fetchLogs(http, 2, days)])
@@ -92,6 +95,9 @@ export function createStudyGateway(deps: GatewayDeps): StudyGateway {
   }
 }
 
+const noop = () => {}
+const emptyFs = { readFile: () => null, writeFile: noop, mkdir: noop }
+
 export function createHttpGateway(deps: { fetchImpl: typeof fetch; token: () => string; refresh?: () => Promise<string> }): StudyGateway {
   let token = deps.token()
   const current = () => token
@@ -103,13 +109,13 @@ export function createHttpGateway(deps: { fetchImpl: typeof fetch; token: () => 
     async sections(courseId) { return fetchSections(http, courseId) },
     async runCourse() { return { ok: true, rounds: 0, submitted: 0 } },
     async runTodo() { return { ok: 0, total: 0 } },
-    async runHours() {},
+    async runHours() { return [] },
     async courseLogs() { return [] },
     todayCapacity() { return { cap: 8, used: 0, profile: { label: "工作档" } } },
     todayUsed() { return 0 },
-    async resolveUser(arg) { return resolveUser(null as any, {}, arg) ?? "" },
+    async resolveUser(arg) { return resolveUser(emptyFs, {}, arg) ?? "" },
     async setUser() {},
-    async addAccount(username) { return username },
+    async addAccount(username, password) { return addAccount(emptyFs, username, password) },
     async qrLoginBoth() { return { user: "qr-user", kind: "app" } },
   }
 }

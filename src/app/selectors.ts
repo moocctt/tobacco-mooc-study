@@ -65,7 +65,7 @@ export function sortRows<T extends RowLike>(rows: T[], mode: number): T[] {
   }
 }
 
-export function countsOf(rows: RowLike[]): Counts {
+export function countsOf<T extends RowLike>(rows: T[]): Counts {
   return {
     all: rows.length,
     required: rows.filter((r) => r.required === "必修").length,

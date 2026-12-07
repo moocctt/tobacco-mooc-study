@@ -9,6 +9,7 @@ export interface ActionDeps {
   gateway: StudyGateway
   redraw: () => void
   exit?: (code?: number) => void
+  writeFile?: (path: string, bytes: Uint8Array) => void
 }
 
 function selectedVisibleRow(state: AppState) {
@@ -22,6 +23,15 @@ export function moveSelection(state: AppState, delta: number): void {
   const index = rows.findIndex((row) => row.bid === state.selectedBid)
   const next = Math.min(rows.length - 1, Math.max(0, (index < 0 ? 0 : index) + delta))
   state.selectedBid = rows[next].bid
+}
+
+async function guarded<T>(deps: ActionDeps, label: string, fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn()
+  } catch (error) {
+    log(deps.state, `${label}失败 ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  }
 }
 
 export async function runAction(deps: ActionDeps, action: string, key?: Key): Promise<void> {
@@ -66,9 +76,14 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       }
       state.activity = { kind: "op", label: `学习 ${row.name}` }
       log(state, `开始学习 ${row.name}`)
-      await gateway.runCourse(row.bid, { mode: state.mode, dryRun: state.dryRun })
-      state.activity = { kind: "idle" }
-      log(state, `完成 ${row.name}`)
+      try {
+        await guarded(deps, "学习", async () => {
+          await gateway.runCourse(row.bid, { mode: state.mode, dryRun: state.dryRun })
+          log(state, `完成 ${row.name}`)
+        })
+      } finally {
+        state.activity = { kind: "idle" }
+      }
       break
     }
     case "studyAll":
@@ -78,9 +93,14 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
     case "confirm-yes":
       state.overlay = { kind: "none" }
       state.activity = { kind: "op", label: "完成全部" }
-      await gateway.runTodo({ mode: state.mode, dryRun: state.dryRun })
-      state.activity = { kind: "idle" }
-      log(state, "全部任务已处理")
+      try {
+        await guarded(deps, "完成全部", async () => {
+          await gateway.runTodo({ mode: state.mode, dryRun: state.dryRun })
+          log(state, "全部任务已处理")
+        })
+      } finally {
+        state.activity = { kind: "idle" }
+      }
       break
     case "confirm-no":
       state.overlay = { kind: "none" }
@@ -110,7 +130,9 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       const target = state.input.value || "auto"
       state.input.visible = false
       log(state, `补学时 ${target}`)
-      await gateway.runHours(target, { mode: state.mode, dryRun: state.dryRun })
+      await guarded(deps, "补学时", async () => {
+        await gateway.runHours(target, { mode: state.mode, dryRun: state.dryRun })
+      })
       break
     }
     case "submit:filter":
@@ -140,8 +162,10 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
         break
       }
       input.visible = false
-      await gateway.addAccount(input.username, input.value)
-      log(state, `已添加账号 ${input.username}`)
+      await guarded(deps, "添加账号", async () => {
+        await gateway.addAccount(input.username, input.value)
+        log(state, `已添加账号 ${input.username}`)
+      })
       break
     }
     case "enter": {
@@ -150,9 +174,11 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       } else {
         const row = selectedVisibleRow(state)
         if (row) {
-          const data = await gateway.sections(row.bid)
-          state.overlay = { kind: "sections", stack: [{ row, data }] }
-          log(state, `小节 ${data.sections.length}`)
+          await guarded(deps, "小节", async () => {
+            const data = await gateway.sections(row.bid)
+            state.overlay = { kind: "sections", stack: [{ row, data }] }
+            log(state, `小节 ${data.sections.length}`)
+          })
         }
       }
       break
@@ -172,12 +198,24 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       exit?.(0)
       break
     case "logs": {
-      const rows = [
-        ...await gateway.courseLogs(0, 7),
-        ...await gateway.courseLogs(2, 7),
-      ]
-      state.overlay = { kind: "logs", lines: rows.map((r) => `${r.name} ${r.finishStatus}`) }
-      log(state, `学习记录 ${rows.length}`)
+      await guarded(deps, "学习记录", async () => {
+        const rows = [
+          ...await gateway.courseLogs(0, 7),
+          ...await gateway.courseLogs(2, 7),
+        ]
+        state.overlay = { kind: "logs", lines: rows.map((r) => `${r.name} ${r.finishStatus}`) }
+        log(state, `学习记录 ${rows.length}`)
+      })
+      break
+    }
+    case "openImage": {
+      const overlay = state.overlay
+      if (overlay.kind === "qr") {
+        const path = overlay.paths[overlay.channel]
+        log(state, path ? `二维码图片 ${path}` : "当前通道没有图片文件")
+      } else {
+        log(state, "仅二维码页可打开图片")
+      }
       break
     }
     case "today": {
@@ -194,11 +232,30 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       const controller = new AbortController()
       state.overlay = { kind: "qr", pngs: {}, paths: {}, note: "等待扫码…", invert: false, channel: "app", cycle: 1 }
       state.activity = { kind: "qr", controller }
-      const result = await gateway.qrLoginBoth({ signal: controller.signal })
-      if (generation !== state.accountGeneration || controller.signal.aborted) break
+      let result: Awaited<ReturnType<typeof gateway.qrLoginBoth>> | null = null
+      try {
+        result = await gateway.qrLoginBoth({
+          signal: controller.signal,
+          onQr: (channel, cycle, png, uid) => {
+            if (generation !== state.accountGeneration || controller.signal.aborted) return
+            if (state.overlay.kind !== "qr") return
+            state.overlay.pngs[channel] = png
+            const imagePath = `/tmp/mooc-qr-${channel}.png`
+            state.overlay.paths[channel] = imagePath
+            deps.writeFile?.(imagePath, png)
+            state.overlay.cycle = cycle
+            state.overlay.note = uid ? `已获取 ${channel} 二维码` : "等待扫码…"
+            redraw()
+          },
+        })
+      } catch (error) {
+        log(state, `扫码登录失败 ${error instanceof Error ? error.message : String(error)}`)
+      } finally {
+        state.activity = { kind: "idle" }
+      }
+      if (!result || generation !== state.accountGeneration || controller.signal.aborted) break
       state.account = { key: result.user, displayName: result.user, source: result.kind === "app" ? "qr-app" : "qr-wechat" }
       state.overlay = { kind: "none" }
-      state.activity = { kind: "idle" }
       log(state, `扫码登录成功 ${result.user}`)
       break
     }

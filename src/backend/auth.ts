@@ -84,9 +84,14 @@ export function createAuth(deps: AuthDeps): Auth {
 export const appLogin = appLoginRequest
 
 export function resolveUser(fs: AuthFS, env: Record<string, string | undefined>, arg?: string): string | null {
-  if (!arg) return env.MOOC_USER ?? env.MOOC_LOGIN ?? null
-  if (arg === env.MOOC_USER || arg === env.MOOC_LOGIN) return arg
-  return null
+  const envUsers = [env.MOOC_USER, env.MOOC_LOGIN].filter((name): name is string => Boolean(name))
+  const lines = (fs.readFile(".env") ?? "").split("\n")
+  for (const line of lines) {
+    const match = /^\s*(?:MOOC_USER|MOOC_LOGIN)=(.+?)\s*$/.exec(line)
+    if (match) envUsers.push(match[1])
+  }
+  if (!arg) return envUsers[0] ?? null
+  return envUsers.includes(arg) ? arg : null
 }
 
 export function addAccount(fs: AuthFS, username: string, password: string): string {

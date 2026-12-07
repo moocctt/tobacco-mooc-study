@@ -20,6 +20,8 @@ author: "moocctt"
 
 # 烟草网络学院学习任务管理
 
+> **tui 分支说明**：本分支运行时已改为 `src/` 下的纯 TypeScript TUI；根目录 Python 文件仅作行为参考与回滚材料。实际使用见 [README.md](README.md)（`npm ci` → `npm run dev`）。下方 Python 命令属于 skill 分支的通用技能流程，不要在 tui 运行时调用。
+
 平台 `https://mooc.ctt.cn`（Vue SPA，hash 路由）。流程：判断凭据 → 登录 → 采集 → 排期 → 跟踪汇报。API 优先，DOM 兜底；接口字段与实测细节见 @//references/api.md、@//references/task-api.md。
 
 ## 硬性边界

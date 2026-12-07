@@ -13,14 +13,16 @@ export interface CreateAppOptions {
   dryRun?: boolean
   columns?: number
   rows?: number
+  writeFile?: (path: string, bytes: Uint8Array) => void
 }
 
 export interface CreatedApp extends AppOptions {
   state: AppState
+  ready: Promise<void>
   columns?: number
   rows?: number
   action?: (action: string, key?: Key) => Promise<void> | void
-  attach: (app: { resize: (columns: number, rows: number) => void; exit?: (code?: number) => void }) => void
+  attach: (app: { resize?: (columns: number, rows: number) => void; redraw?: () => void; exit?: (code?: number) => void }) => void
 }
 
 export function createApp(options: CreateAppOptions): CreatedApp {
@@ -34,28 +36,33 @@ export function createApp(options: CreateAppOptions): CreatedApp {
   const refresh = async () => {
     const generation = ++state.generations.refresh
     log(state, options.dryRun ? "模式 auto · DRY-RUN" : `模式 ${state.mode}`)
-    const [hours, rows] = await Promise.all([
-      options.gateway.hoursSelf(),
-      options.gateway.allViewItems(),
-    ])
-    if (generation !== state.generations.refresh) return
-    state.hours = hours
-    state.allRows = rows
-    state.selectedBid = state.selectedBid ?? rows[0]?.bid ?? null
-    redraw?.()
+    try {
+      const [hours, rows] = await Promise.all([
+        options.gateway.hoursSelf(),
+        options.gateway.allViewItems(),
+      ])
+      if (generation !== state.generations.refresh) return
+      state.hours = hours
+      state.allRows = rows
+      state.selectedBid = state.selectedBid ?? rows[0]?.bid ?? null
+    } catch (error) {
+      log(state, `刷新失败 ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      redraw?.()
+    }
   }
 
   const app: CreatedApp = {
     state,
     ready,
-    attach: (app) => { redraw = () => app.resize(options.columns ?? 80, options.rows ?? 24); exitApp = app.exit },
+    attach: (app) => { redraw = () => app.resize ? app.resize(options.columns ?? 80, options.rows ?? 24) : app.redraw?.(); exitApp = app.exit },
     columns: options.columns,
     rows: options.rows,
     view: view(state),
     keys: (key) => handleKey(key, {
       state,
       onRefresh: refresh,
-      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw: redraw ?? (() => {}), exit: exitApp }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
+      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw: redraw ?? (() => {}), writeFile: options.writeFile, exit: exitApp }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
     }),
   }
 

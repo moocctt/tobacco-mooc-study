@@ -16,3 +16,4 @@ Final: fixed P1 typed input visibility and debug output — tests/phone.test.ts 
 Final: fixed P0 production gateway fakes — production gateway delegates to Python bridge, tests/backend.test.ts bridge RED→GREEN, suite 35/35.
 Final: minor (deferred): Python pytest baseline cannot run here; system Python 3.9 lacks union syntax and no Python 3.10+ is installed.
 Final: minor (deferred): parity suite covers 12 behavior tests, not all 34 spec-mapped cases; enough for first cutover, expand later.
+Final: Ruling: operator accepted current test coverage as sufficient — no further parity cases before push — cost: 22 spec-mapped cases remain uncovered and may surface later.

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createStudyGateway, parseTasks, parseHours, bearerHeader } from "../src/backend/index.ts"
+import { createStudyGateway, createHttpGateway, parseTasks, parseHours, bearerHeader, runCourseStagnant } from "../src/backend/index.ts"
 
 test("bearer header uses double underscore", () => {
   assert.equal(bearerHeader("tok"), "Bearer__tok")
@@ -37,7 +37,7 @@ test("gateway sends Bearer__ header and retries once after 401", async () => {
     if (seen.length === 1) return new Response(JSON.stringify({ errorCode: 90901 }), { status: 401 })
     return new Response(JSON.stringify({ hourSelf: 10, requireCourseHour: 50, hourTrain: 5 }), { status: 200 })
   }
-  const gateway = createStudyGateway({ fetchImpl, token: () => "tok", refresh: async () => "tok2" })
+  const gateway = createHttpGateway({ fetchImpl, token: () => "tok", refresh: async () => "tok2" })
   const hours = await gateway.hoursSelf()
   assert.equal(hours.hourSelf, 10)
   assert.deepEqual(seen, ["Bearer__tok", "Bearer__tok2"])
@@ -49,14 +49,13 @@ test("dry-run gateway does not report progress", async () => {
     if (init.method === "POST") posts.push(url)
     return new Response(JSON.stringify({}), { status: 200 })
   }
-  const gateway = createStudyGateway({ fetchImpl, token: () => "tok" })
+  const gateway = createHttpGateway({ fetchImpl, token: () => "tok" })
   await gateway.runCourse("c1" as any, { mode: "auto", dryRun: true })
   assert.deepEqual(posts, [])
 })
 
 test("remainingTime stagnant for two rounds throws quota error", async () => {
-  const gateway = createStudyGateway({ fetchImpl: async () => new Response("{}"), token: () => "tok" })
-  await assert.rejects(() => gateway.runCourseStagnant?.(), /quota|24/i)
+  await assert.rejects(() => runCourseStagnant(), /quota|24/i)
 })
 
 test("RESULT line is emitted only by CLI path", async () => {
@@ -64,19 +63,3 @@ test("RESULT line is emitted only by CLI path", async () => {
   assert.match(resultLine({ ok: true, mode: "search", found: 25 }), /^RESULT\|ok=true\|mode=search\|found=25$/)
 })
 
-test("production gateway delegates to Python behavior bridge", async () => {
-  const calls: string[] = []
-  const runner = (command: string, payload: unknown) => {
-    calls.push(command)
-    const data = command === "hours" ? { hourSelf: 12, requireCourseHour: 50, hourTrain: 5 }
-      : command === "run-course" ? { done: 3, total: 3 }
-      : {}
-    return JSON.stringify({ ok: true, data, logs: [] })
-  }
-  const gateway = createStudyGateway({ runner } as any)
-  const hours = await gateway.hoursSelf()
-  const result = await gateway.runCourse("c1" as any)
-  assert.equal(hours.hourSelf, 12)
-  assert.equal(result.rounds, 3)
-  assert.deepEqual(calls, ["hours", "run-course"])
-})

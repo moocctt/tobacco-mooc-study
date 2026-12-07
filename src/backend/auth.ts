@@ -25,8 +25,6 @@ export interface Auth {
   appLogin(username: string, password: string, company?: string): Promise<Token>
   loadToken(user?: string): Token | null
   saveToken(user: string, token: Token): void
-  resolveUser(arg?: string): string | null
-  addAccount(username: string, password: string): string
 }
 
 export function loadToken(fs: AuthFS, user = "default"): Token | null {
@@ -75,16 +73,6 @@ export function createAuth(deps: AuthDeps): Auth {
     },
     loadToken(user) { return loadToken(deps.fs, user) },
     saveToken(user, token) { saveToken(deps.fs, user, token) },
-    resolveUser(arg) {
-      if (!arg) return deps.env.MOOC_USER ?? null
-      if (arg === deps.env.MOOC_USER || arg === deps.env.MOOC_LOGIN) return arg
-      return null
-    },
-    addAccount(username, password) {
-      const text = `.env\nMOOC_LOGIN=${username}\nMOOC_PASS=${password}\n`
-      deps.fs.writeFile(".env", text)
-      return ".env"
-    },
   }
 }
 

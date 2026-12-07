@@ -28,7 +28,7 @@ export function createApp(options: CreateAppOptions): CreatedApp {
   state.menu = MENU_ITEMS as MenuItem[]
 
   let ready: Promise<void> = Promise.resolve()
-  let redraw: () => void = () => {}
+  let redraw: (() => void) | undefined
   let exitApp: ((code?: number) => void) | undefined
 
   const refresh = async () => {
@@ -42,7 +42,7 @@ export function createApp(options: CreateAppOptions): CreatedApp {
     state.hours = hours
     state.allRows = rows
     state.selectedBid = state.selectedBid ?? rows[0]?.bid ?? null
-    redraw()
+    redraw?.()
   }
 
   const app: CreatedApp = {
@@ -55,7 +55,7 @@ export function createApp(options: CreateAppOptions): CreatedApp {
     keys: (key) => handleKey(key, {
       state,
       onRefresh: refresh,
-      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw, exit: exitApp }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
+      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw: redraw ?? (() => {}), exit: exitApp }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
     }),
   }
 

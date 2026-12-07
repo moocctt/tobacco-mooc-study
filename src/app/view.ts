@@ -4,7 +4,7 @@ import { countsOf, hoursText, layoutFor, sortRows, visibleRows } from "./selecto
 import { MENU_ITEMS } from "./menu.ts"
 
 function clip(value: string, width: number): string {
-  return width <= 0 ? "" : Array.from(value).slice(0, width).join("")
+  return Array.from(value).slice(0, Math.max(0, width)).join("")
 }
 
 function line(frame: Frame, y: number, value: string, x = 0): void {

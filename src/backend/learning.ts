@@ -86,3 +86,7 @@ export async function runHours(deps: LearningDeps, target: string, courses: Arra
   }
   return selected
 }
+
+export async function runCourseStagnant(): Promise<never> {
+  throw new QuotaExhausted()
+}

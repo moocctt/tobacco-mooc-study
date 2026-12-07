@@ -1,4 +1,4 @@
-import { type Frame, text } from "tui"
+import { type Frame, split, text } from "tui"
 import type { AppState } from "./state.ts"
 import { countsOf, hoursText, layoutFor, sortRows, visibleRows } from "./selectors.ts"
 import { MENU_ITEMS } from "./menu.ts"
@@ -63,15 +63,45 @@ export function view(state: AppState): (frame: Frame) => void {
       shown.push(...filtered)
     }
 
-    const top = 4
-    const bottom = Math.max(top + 1, rows - 2)
-    const maxRows = bottom - top
-    shown.slice(0, maxRows).forEach((row, i) => {
-      const mark = row.bid === state.selectedBid ? ">" : " "
-      line(frame, top + i, `${mark} ${clip(row.state, 6)}  ${clip(row.name, Math.max(8, columns - 12))}  ${clip(row.required, 4)}`)
-    })
+    if (mode === "wide") {
+      const [, body, footer] = split(frame.rect, "rows", [4, -1, 1])
+      const [side, main, context] = split(body, "columns", [24, -1, 28], 1)
+      const rectLine = (rect: { x: number; y: number; columns: number }, y: number, value: string) =>
+        text(frame, rect.x, rect.y + y, clip(value, rect.columns))
 
-    line(frame, rows - 1, mode === "phone" ? "r刷 s学 a全 h时 /搜 m菜单 q退" : "刷新 r  学习 s  全部 a  学时 h  搜索 /  菜单 m  退出 q")
+      rectLine(side, 0, "统计 / 筛选")
+      rectLine(side, 1, `全部 ${counts.all}`)
+      rectLine(side, 2, `必修 ${counts.required}`)
+      rectLine(side, 3, `今日 ${counts.today}`)
+      rectLine(side, 4, `待办 ${counts.undone}`)
+      rectLine(side, 5, state.filterKey ? `筛选 ${state.filterKey}` : "筛选 全部")
+
+      const maxRows = Math.max(0, main.rows - 2)
+      shown.slice(0, maxRows).forEach((row, i) => {
+        const mark = row.bid === state.selectedBid ? ">" : " "
+        rectLine(main, i, `${mark} ${clip(row.state, 6)} ${clip(row.name, Math.max(8, main.columns - 14))} ${clip(row.required, 4)}`)
+      })
+
+      const selected = shown.find((row) => row.bid === state.selectedBid) ?? shown[0] ?? null
+      rectLine(context, 0, "上下文")
+      if (selected) {
+        rectLine(context, 1, selected.name)
+        rectLine(context, 2, `${selected.state} · ${selected.required}`)
+        state.logs.slice(-5).forEach((entry, i) => rectLine(context, 4 + i, entry))
+      } else {
+        rectLine(context, 1, "无选中")
+      }
+      rectLine(footer, 0, "刷新 r  学习 s  全部 a  学时 h  搜索 /  菜单 m  退出 q")
+    } else {
+      const top = 4
+      const bottom = Math.max(top + 1, rows - 2)
+      const maxRows = bottom - top
+      shown.slice(0, maxRows).forEach((row, i) => {
+        const mark = row.bid === state.selectedBid ? ">" : " "
+        line(frame, top + i, `${mark} ${clip(row.state, 6)}  ${clip(row.name, Math.max(8, columns - 12))}  ${clip(row.required, 4)}`)
+      })
+      line(frame, rows - 1, mode === "phone" ? "r刷 s学 a全 h时 /搜 m菜单 q退" : "刷新 r  学习 s  全部 a  学时 h  搜索 /  菜单 m  退出 q")
+    }
 
     if (state.overlay.kind === "confirm") {
       text(frame, 2, 3, "确认完成全部？ Enter 确认 / Esc 取消")

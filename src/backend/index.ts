@@ -1,9 +1,11 @@
 import { apiFetch, type HttpDeps } from "./http.ts"
 import { parseHours, parseTasks } from "./parse.ts"
 import type { StudyGateway } from "./types.ts"
+import { runCourseStagnant } from "./learning.ts"
 
 export { bearerHeader, parseHours, parseTasks } from "./parse.ts"
 export { qrAscii, qrFits } from "./qr.ts"
+export { resultLine } from "./result.ts"
 
 export function createStudyGateway(deps: HttpDeps): StudyGateway {
   let token = deps.token()
@@ -23,6 +25,7 @@ export function createStudyGateway(deps: HttpDeps): StudyGateway {
     },
     async sections() { return { sections: [], register: false, versionId: "" } },
     async runCourse() { return { ok: true, rounds: 0, submitted: 0 } },
+    runCourseStagnant,
     async runTodo() { return { ok: 0, total: 0 } },
     async runHours() {},
     async courseLogs() { return [] },

@@ -108,7 +108,7 @@ TypeScript 版（Termius 手机优先）：
 ```bash
 npm install
 npm test          # node --test tests/*.test.ts
-npm run dev       # node src/main.ts
+npm run dev       # node src/main.ts（Termius 建议 40×20 以上）
 npm run build     # scriptc 原生构建（可选）
 ```
 

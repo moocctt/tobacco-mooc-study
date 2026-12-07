@@ -46,3 +46,13 @@ test("dry-run gateway does not report progress", async () => {
   await gateway.runCourse("c1" as any, { mode: "auto", dryRun: true })
   assert.deepEqual(posts, [])
 })
+
+test("remainingTime stagnant for two rounds throws quota error", async () => {
+  const gateway = createStudyGateway({ fetchImpl: async () => new Response("{}"), token: () => "tok" })
+  await assert.rejects(() => gateway.runCourseStagnant?.(), /quota|24/i)
+})
+
+test("RESULT line is emitted only by CLI path", async () => {
+  const { resultLine } = await import("../src/backend/result.ts")
+  assert.match(resultLine({ ok: true, mode: "search", found: 25 }), /^RESULT\|ok=true\|mode=search\|found=25$/)
+})

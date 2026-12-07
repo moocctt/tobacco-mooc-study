@@ -32,6 +32,8 @@ export function parseTasks(items: unknown[]): TaskRow[] {
       : "未开始"
     const done = state.startsWith("已完成") || expired
     const required = Number(raw.sourceForm) === 1 || Number(raw.isRequired) === 1 || type === 5
+    const hours = [raw.courseHour, raw.duration, raw.totalTime, raw.studyTotalTime]
+      .map(Number).find((n) => Number.isFinite(n)) ?? 0
     return [{
       bid: String(raw.id ?? raw.businessId ?? raw.courseId ?? ""),
       type: name,
@@ -44,6 +46,7 @@ export function parseTasks(items: unknown[]): TaskRow[] {
       regTs: Number(raw.registerTime ?? raw.createTime ?? 0),
       pushTs: Number(raw.pushTime ?? raw.createTime ?? 0),
       url: String(raw.url ?? ""),
+      hours,
     }] as TaskRow[]
   })
 }

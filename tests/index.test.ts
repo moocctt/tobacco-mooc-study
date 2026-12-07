@@ -59,7 +59,7 @@ test("gateway exposes TS methods", async () => {
   assert.equal(await gateway.resolveUser("u"), "u")
   assert.equal(await gateway.addAccount("x", "y"), ".env")
   await gateway.setUser("u")
-  assert.deepEqual(await gateway.qrLoginBoth({ signal: undefined }), { user: "qr", kind: "app" })
+  assert.deepEqual(await gateway.qrLoginBoth({ signal: undefined }), { user: "qr", kind: "app", token: "qr" })
 })
 
 test("gateway refresh uses env credentials", async () => {

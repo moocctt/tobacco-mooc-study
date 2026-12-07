@@ -21,6 +21,7 @@ export interface TaskRow {
   regTs: number
   pushTs: number
   url: string
+  hours?: number
 }
 
 export interface HoursSnapshot {
@@ -50,8 +51,8 @@ export interface RunOptions {
 export interface RunResult { ok: boolean; rounds: number; submitted: number }
 export interface RunSummary { ok: number; total: number }
 export interface CourseLog { id: string; name: string; lastAccessTime: number; finishStatus: FinishStatus; studyTotalTime: number }
-export interface QrLoginOptions { signal?: AbortSignal; onQr?: (channel: QrChannel, cycle: number, png: Uint8Array, uid: string) => void; onError?: (channel: QrChannel, message: string) => void }
-export interface QrLoginResult { user: string; kind: QrChannel }
+export interface QrLoginOptions { signal?: AbortSignal; key?: string; onQr?: (channel: QrChannel, cycle: number, png: Uint8Array, uid: string) => void; onError?: (channel: QrChannel, message: string) => void }
+export interface QrLoginResult { user: string; kind: QrChannel; token?: string; source?: string }
 
 export interface StudyGateway {
   hoursSelf(): Promise<HoursSnapshot>
@@ -59,7 +60,7 @@ export interface StudyGateway {
   sections(courseId: CourseId): Promise<{ sections: SectionRow[]; register: boolean; versionId: string }>
   runCourse(courseId: CourseId, opts?: RunOptions): Promise<RunResult>
   runTodo(opts?: RunOptions): Promise<RunSummary>
-  runHours(target: string, opts?: RunOptions): Promise<void>
+  runHours(target: string, opts?: RunOptions): Promise<Array<{ bid: string }>>
   courseLogs(businessType: 0 | 2, days: number): Promise<CourseLog[]>
   todayCapacity(): { cap: number; profile: { label: string } }
   todayUsed(hourSelf?: number): number

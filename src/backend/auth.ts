@@ -21,6 +21,11 @@ export interface AuthDeps {
   now: () => number
 }
 
+export interface Credentials {
+  username: string
+  password: string
+}
+
 export interface Auth {
   appLogin(username: string, password: string, company?: string): Promise<Token>
   loadToken(user?: string): Token | null
@@ -85,6 +90,31 @@ export function resolveUser(fs: AuthFS, env: Record<string, string | undefined>,
 }
 
 export function addAccount(fs: AuthFS, username: string, password: string): string {
-  fs.writeFile(".env", `MOOC_LOGIN=${username}\nMOOC_PASS=${password}\n`)
+  const text = fs.readFile(".env") ?? ""
+  const lines = text.split("\n")
+  const index = lines.findIndex((line, i) => line === `MOOC_LOGIN=${username}` && lines[i + 1]?.startsWith("MOOC_PASS="))
+  if (index >= 0) lines[index + 1] = `MOOC_PASS=${password}`
+  else lines.push(`MOOC_LOGIN=${username}`, `MOOC_PASS=${password}`)
+  fs.writeFile(".env", lines.filter((line, i) => line !== "" || i < lines.length - 1).join("\n"))
   return ".env"
+}
+
+export function credentialsFor(fs: AuthFS, env: Record<string, string | undefined>, user: string): Credentials | null {
+  if (user === env.MOOC_LOGIN) {
+    const password = env.MOOC_PASS
+    return password ? { username: user, password } : null
+  }
+  if (user === env.MOOC_USER) {
+    const password = env.MOOC_PWD ?? env.MOOC_PASS
+    return password ? { username: user, password } : null
+  }
+  const lines = (fs.readFile(".env") ?? "").split("\n")
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i] === `MOOC_LOGIN=${user}` || lines[i] === `MOOC_USER=${user}`) {
+      const password = lines[i + 1]?.startsWith("MOOC_PASS=") ? lines[i + 1].slice(10)
+        : lines[i + 1]?.startsWith("MOOC_PWD=") ? lines[i + 1].slice(9) : ""
+      return password ? { username: user, password } : null
+    }
+  }
+  return null
 }

@@ -89,3 +89,14 @@ export function createAuth(deps: AuthDeps): Auth {
 }
 
 export const appLogin = appLoginRequest
+
+export function resolveUser(fs: AuthFS, env: Record<string, string | undefined>, arg?: string): string | null {
+  if (!arg) return env.MOOC_USER ?? env.MOOC_LOGIN ?? null
+  if (arg === env.MOOC_USER || arg === env.MOOC_LOGIN) return arg
+  return null
+}
+
+export function addAccount(fs: AuthFS, username: string, password: string): string {
+  fs.writeFile(".env", `MOOC_LOGIN=${username}\nMOOC_PASS=${password}\n`)
+  return ".env"
+}

@@ -1,0 +1,60 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { fetchHours, todayKey, readLedger, writeLedger, recordHours, todayUsed } from "../src/backend/hours.ts"
+import { fetchAllViewItems } from "../src/backend/tasks.ts"
+import { fetchSections } from "../src/backend/sections.ts"
+import { fetchLogs } from "../src/backend/logs.ts"
+
+function depsFor(responses: Record<string, unknown>) {
+  return {
+    fetchImpl: async (url: string) => {
+      const full = String(url)
+      const key = Object.keys(responses).find((k) => full.endsWith(k)) ?? ""
+      return new Response(JSON.stringify(responses[key] ?? {}), { status: 200 })
+    },
+    token: () => "tok",
+  } as any
+}
+
+test("fetchHours reads hour snapshot", async () => {
+  const hours = await fetchHours(depsFor({ "/api/v1/system/cadre-education/detail-hour-member": { hourSelf: 10, requireCourseHour: 50 } }))
+  assert.equal(hours.hourSelf, 10)
+})
+
+test("ledger tracks day, base, and used hours", () => {
+  const files: Record<string, string> = {}
+  const fs = { readFile: (p: string) => files[p] ?? null, writeFile: (p: string, s: string) => { files[p] = s } }
+  const now = Date.UTC(2026, 0, 2, 1)
+  assert.equal(todayKey(now), "2026-01-02")
+  recordHours(fs, 10, now)
+  assert.equal(todayUsed(fs, undefined, now), 0)
+  recordHours(fs, 14, now)
+  assert.equal(todayUsed(fs, undefined, now), 4)
+  assert.equal(todayUsed(fs, 16, now), 6)
+  writeLedger(fs, { day: "old", used: 99 })
+  assert.equal(readLedger(fs, now).used, 0)
+  files["today_used.json"] = "not json"
+  assert.equal(readLedger(fs, now).used, 0)
+})
+
+test("fetchAllViewItems merges task sources", async () => {
+  const rows = await fetchAllViewItems(depsFor({
+    "/api/v1/course-study/course-study-progress/personCourse-list?page=1&pageSize=500&findStudy=0": { items: [{ id: "a", businessType: 1, status: 2, finishStatus: 0 }] },
+    "/api/v1/human/task?page=1&pageSize=500&status=&filterAuthExam=1": { items: [{ id: "b", businessType: 3, status: 1, finishStatus: 0 }] },
+  }))
+  assert.deepEqual(rows.map((r) => r.bid), ["a", "b"])
+})
+
+test("fetchSections registers then reads chapters", async () => {
+  const data = await fetchSections(depsFor({
+    "/api/v1/course-study/course-front/register": { versionId: "v1", register: true },
+    "/api/v1/course-study/subject/chapter-progress?courseId=c1&versionId=v1&isRegister=true": [{ courseChapterSections: [] }],
+  }), "c1")
+  assert.deepEqual(data, { sections: [], register: true, versionId: "v1" })
+})
+
+test("fetchLogs reads course logs", async () => {
+  const rows = { items: [{ lastAccessTime: 1, courseInfo: { name: "A" } }] }
+  const logs = await fetchLogs({ fetchImpl: async () => new Response(JSON.stringify(rows), { status: 200 }), token: () => "tok" } as any, 0, 7)
+  assert.equal(logs.length, 1)
+})

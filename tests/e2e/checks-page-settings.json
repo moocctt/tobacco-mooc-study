@@ -1,5 +1,4 @@
 {
-  "_comment": "设置页: 账号管理/偏好/隐私与导出入口（tab 化: 导出备份在「偏好」tab, 先点再断言）。",
   "urlIncludes": "console.html",
   "hash": "#/settings",
   "type": "page",

@@ -20,7 +20,7 @@ export interface CreatedApp extends AppOptions {
   columns?: number
   rows?: number
   action?: (action: string, key?: Key) => Promise<void> | void
-  attach: (app: { resize: (columns: number, rows: number) => void }) => void
+  attach: (app: { resize: (columns: number, rows: number) => void; exit?: (code?: number) => void }) => void
 }
 
 export function createApp(options: CreateAppOptions): CreatedApp {
@@ -29,6 +29,7 @@ export function createApp(options: CreateAppOptions): CreatedApp {
 
   let ready: Promise<void> = Promise.resolve()
   let redraw: () => void = () => {}
+  let exitApp: ((code?: number) => void) | undefined
 
   const refresh = async () => {
     const generation = ++state.generations.refresh
@@ -47,14 +48,14 @@ export function createApp(options: CreateAppOptions): CreatedApp {
   const app: CreatedApp = {
     state,
     ready,
-    attach: (app) => { redraw = () => app.resize(options.columns ?? 80, options.rows ?? 24) },
+    attach: (app) => { redraw = () => app.resize(options.columns ?? 80, options.rows ?? 24); exitApp = app.exit },
     columns: options.columns,
     rows: options.rows,
     view: view(state),
     keys: (key) => handleKey(key, {
       state,
       onRefresh: refresh,
-      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
+      onAction: (action, k) => app.action?.(action, k) ?? runAction({ state, gateway: options.gateway, redraw, exit: exitApp }, action.startsWith("log:") ? "" : action, k).then(() => { if (action.startsWith("log:")) log(state, action.slice(4)) }),
     }),
   }
 

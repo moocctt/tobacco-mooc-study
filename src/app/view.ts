@@ -19,16 +19,38 @@ export function view(state: AppState): (frame: Frame) => void {
     const status = hoursText(state.hours ?? { hourSelf: 0, requireCourseHour: 0, hourTrain: 0 }, quota, state.dryRun, counts)
     const mode = layoutFor(frame.rect)
 
-    line(frame, 0, `自学 ${Number(state.hours?.hourSelf ?? 0).toFixed(1)}/${state.hours?.requireCourseHour ?? 0}  面授 ${state.hours?.hourTrain ?? 0}/${state.hours?.requireClassHour ?? 0}${state.dryRun ? "  DRY-RUN" : ""}`)
-    line(frame, 1, status)
-    line(frame, 2, "1全部 2必修 3今日 /筛选")
+    if (rows < 14) {
+      line(frame, 0, `自学 ${Number(state.hours?.hourSelf ?? 0).toFixed(1)}/${state.hours?.requireCourseHour ?? 0} 待办 ${counts.undone}${state.dryRun ? " DRY" : ""}`)
+    } else {
+      line(frame, 0, `自学 ${Number(state.hours?.hourSelf ?? 0).toFixed(1)}/${state.hours?.requireCourseHour ?? 0}  面授 ${state.hours?.hourTrain ?? 0}/${state.hours?.requireClassHour ?? 0}${state.dryRun ? "  DRY-RUN" : ""}`)
+      line(frame, 1, status)
+      line(frame, 2, "1全部 2必修 3今日 /筛选")
+    }
     const lastLog = state.logs.at(-1)
     if (lastLog) line(frame, 3, lastLog.slice(0, Math.max(0, columns - 1)))
 
+    if (state.input.visible) {
+      const label = state.input.mode === "hours" ? "学时" : state.input.mode === "filter" ? "筛选" : state.input.mode === "user" ? "账号" : "密码"
+      const shown = state.input.secret ? "•".repeat(state.input.value.length) : state.input.value
+      text(frame, 2, 3, `${label}: ${shown}`)
+      return
+    }
+
+    if (state.overlay.kind === "qr") {
+      const qr = state.overlay
+      text(frame, 2, 3, `二维码 ${qr.channel === "app" ? "APP" : "微信"} ${qr.invert ? "反色" : "正色"}`)
+      text(frame, 2, 4, qr.note)
+      return
+    }
+
     if (state.overlay.kind === "menu") {
       text(frame, 2, 3, "菜单")
-      MENU_ITEMS.slice(0, Math.min(MENU_ITEMS.length, rows - 5)).forEach((item, i) => {
-        text(frame, 2, 4 + i, `${item.digit} ${item.label}`)
+      MENU_ITEMS.forEach((item, i) => {
+        if (rows < 14) {
+          text(frame, 2 + (i % 2) * 15, 3 + Math.floor(i / 2), `${item.digit} ${item.label}`)
+        } else {
+          text(frame, 2, 4 + i, `${item.digit} ${item.label}`)
+        }
       })
       line(frame, rows - 1, "数字选择  Esc/m 返回")
       return

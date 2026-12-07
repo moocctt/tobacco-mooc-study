@@ -8,10 +8,11 @@ async function boot(columns = 40, rows = 20) {
   const gateway = fakeGateway()
   const created = createApp({ gateway, columns, rows })
   const app = createTestApp({ ...created, columns, rows })
-  created.attach(app)
+  const exits: number[] = []
+  created.attach({ resize: (c, r) => app.resize(c, r), exit: (code) => exits.push(code ?? 0) })
   await created.ready
   await app.settle()
-  return { app, created, gateway }
+  return { app, created, gateway, exits }
 }
 
 async function type(app: any, value: string) {
@@ -83,11 +84,12 @@ test("o and x change observed state", async () => {
   assert.ok(app.screen().some((line) => line.includes("选修-已完成")))
 })
 
-test("q marks exit", async () => {
-  const { app, created } = await boot()
+test("q exits the app", async () => {
+  const { app, created, exits } = await boot()
   app.press("q")
   await app.settle()
   assert.equal(created.state.exitCode, 0)
+  assert.deepEqual(exits, [0])
   assert.ok(app.screen().some((line) => line.includes("已退出")))
 })
 
@@ -126,4 +128,36 @@ test("menu QR, logs, and today actions", async () => {
   app.press("m"); await app.settle()
   app.press("8"); await app.settle()
   assert.ok(app.screen().some((line) => line.includes("今日 5.0h")))
+})
+
+test("late old account result is discarded", async () => {
+  const gateway = fakeGateway() as any
+  const created = createApp({ gateway, columns: 40, rows: 20 })
+  const app = createTestApp({ ...created, columns: 40, rows: 20 })
+  created.attach({ resize: (c, r) => app.resize(c, r) })
+  await created.ready; await app.settle()
+  gateway.resolveUser = async (name: string) => {
+    if (name === "old") await new Promise((r) => setTimeout(r, 60))
+    return name
+  }
+  app.press("u"); await app.settle(); app.type("old"); app.press("enter"); await app.settle()
+  app.press("u"); await app.settle(); app.type("new"); app.press("enter"); await app.settle()
+  await new Promise((r) => setTimeout(r, 100)); await app.settle()
+  assert.equal(created.state.account.key, "new")
+})
+
+test("cancelled QR does not switch account", async () => {
+  const gateway = fakeGateway() as any
+  gateway.qrLoginBoth = async () => {
+    await new Promise((r) => setTimeout(r, 50))
+    return { user: "late", kind: "app" }
+  }
+  const created = createApp({ gateway, columns: 40, rows: 20 })
+  const app = createTestApp({ ...created, columns: 40, rows: 20 })
+  created.attach({ resize: (c, r) => app.resize(c, r) })
+  await created.ready; await app.settle()
+  app.press("m"); await app.settle(); app.press("6"); await app.settle()
+  app.press("escape"); await app.settle()
+  await new Promise((r) => setTimeout(r, 100)); await app.settle()
+  assert.notEqual(created.state.account.key, "late")
 })

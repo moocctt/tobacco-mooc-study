@@ -8,6 +8,7 @@ export interface ActionDeps {
   state: AppState
   gateway: StudyGateway
   redraw: () => void
+  exit?: (code?: number) => void
 }
 
 function selectedVisibleRow(state: AppState) {
@@ -24,7 +25,7 @@ export function moveSelection(state: AppState, delta: number): void {
 }
 
 export async function runAction(deps: ActionDeps, action: string, key?: Key): Promise<void> {
-  const { state, gateway, redraw } = deps
+  const { state, gateway, redraw, exit } = deps
 
   switch (action) {
     case "d":
@@ -118,10 +119,13 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       log(state, `筛选 ${state.filterKey || "全部"}`)
       break
     case "submit:user": {
-      const name = await gateway.resolveUser(state.input.value)
+      const generation = ++state.accountGeneration
+      const requested = state.input.value
       state.input.visible = false
-      state.accountGeneration += 1
+      const name = await gateway.resolveUser(requested)
+      if (generation !== state.accountGeneration) break
       await gateway.setUser(name)
+      if (generation !== state.accountGeneration) break
       state.account = { key: name, displayName: name, source: "password" }
       log(state, `已切换账号 ${name}`)
       break
@@ -153,12 +157,19 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       }
       break
     }
-    case "escape":
+    case "escape": {
+      const active = state.activity
+      if (active.kind === "qr") active.controller?.abort()
+      state.accountGeneration += 1
       state.overlay = { kind: "none" }
       state.input.visible = false
+      state.activity = { kind: "idle" }
+      log(state, "已取消")
       break
+    }
     case "q":
       state.exitCode = 0
+      exit?.(0)
       break
     case "logs": {
       const rows = [
@@ -179,11 +190,14 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
     }
     case "Q":
     case "qrLogin": {
-      state.overlay = { kind: "none" }
-      state.activity = { kind: "qr", aborted: true }
-      const result = await gateway.qrLoginBoth({ signal: undefined })
-      state.accountGeneration += 1
+      const generation = ++state.accountGeneration
+      const controller = new AbortController()
+      state.overlay = { kind: "qr", pngs: {}, paths: {}, note: "等待扫码…", invert: false, channel: "app", cycle: 1 }
+      state.activity = { kind: "qr", controller }
+      const result = await gateway.qrLoginBoth({ signal: controller.signal })
+      if (generation !== state.accountGeneration || controller.signal.aborted) break
       state.account = { key: result.user, displayName: result.user, source: result.kind === "app" ? "qr-app" : "qr-wechat" }
+      state.overlay = { kind: "none" }
       state.activity = { kind: "idle" }
       log(state, `扫码登录成功 ${result.user}`)
       break

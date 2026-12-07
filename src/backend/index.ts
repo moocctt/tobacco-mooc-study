@@ -2,12 +2,18 @@ import { apiFetch, type HttpDeps } from "./http.ts"
 import { parseHours, parseTasks } from "./parse.ts"
 import type { StudyGateway } from "./types.ts"
 import { runCourseStagnant } from "./learning.ts"
+import { createPythonGateway, type BridgeDeps } from "./pythonGateway.ts"
 
 export { bearerHeader, parseHours, parseTasks } from "./parse.ts"
 export { qrAscii, qrFits } from "./qr.ts"
 export { resultLine } from "./result.ts"
 
-export function createStudyGateway(deps: HttpDeps): StudyGateway {
+export function createStudyGateway(deps: HttpDeps & BridgeDeps = { token: () => "" }): StudyGateway {
+  if (!deps.fetchImpl) return createPythonGateway(deps)
+  return createHttpGateway(deps)
+}
+
+export function createHttpGateway(deps: HttpDeps): StudyGateway {
   let token = deps.token()
   const current = () => token
   const refresh = deps.refresh ? async () => { token = await deps.refresh!(); return token } : undefined

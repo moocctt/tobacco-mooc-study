@@ -22,22 +22,28 @@ export function parseTasks(items: unknown[]): TaskRow[] {
     const type = Number(raw.businessType)
     const status = Number(raw.status)
     const finish = Number(raw.finishStatus ?? 0) as FinishStatus
-    if (![1, 2, 5].includes(type) || ![1, 2].includes(status) || raw.expired === true) return []
-    
+    const expired = raw.expired === true
+    const names: Record<number, string> = { 1: "课程", 2: "专题", 3: "考试", 4: "调研", 5: "班级", 6: "直播" }
+    if (!names[type] || ![1, 2, 3].includes(status)) return []
+    const state = expired ? "已过期"
+      : finish === 4 ? "已完成"
+      : finish === 2 || status === 3 ? "已完成(复习)"
+      : finish === 1 || status === 2 ? "学习中"
+      : "未开始"
+    const done = state.startsWith("已完成") || expired
     const required = Number(raw.sourceForm) === 1 || Number(raw.isRequired) === 1 || type === 5
-    const state = finish === 1 ? "学习中" : "未开始"
     return [{
       bid: String(raw.id ?? raw.businessId ?? raw.courseId ?? ""),
-      type: type === 2 ? "专题" : type === 5 ? "班级" : type === 3 ? "考试" : "课程",
+      type: names[type],
       required: required ? "必修" : "选修",
       state,
       finish,
-      expired: false,
-      runnable: type !== 3,
+      expired,
+      runnable: !done && [1, 2, 5].includes(type),
       name: String(raw.name ?? ""),
-      regTs: Number(raw.registerTime ?? 0),
-      pushTs: Number(raw.pushTime ?? 0),
-      url: "",
+      regTs: Number(raw.registerTime ?? raw.createTime ?? 0),
+      pushTs: Number(raw.pushTime ?? raw.createTime ?? 0),
+      url: String(raw.url ?? ""),
     }] as TaskRow[]
   })
 }

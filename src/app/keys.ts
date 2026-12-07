@@ -16,6 +16,15 @@ export function handleKey(key: Key, deps: KeyHandlerDeps): boolean {
   const { state } = deps
   const c = keyChar(key)
 
+  if (state.overlay.kind === "qr") {
+    const qr = state.overlay
+    if (c === "i") { qr.invert = !qr.invert; return true }
+    if (c === "1" || c === "2") { qr.channel = c === "1" ? "app" : "wechat"; return true }
+    if (c === "o") { void deps.onAction("openImage", key); return true }
+    if (c === "escape" || c === "q") { void deps.onAction("escape", key); return true }
+    return true
+  }
+
   if (state.overlay.kind === "menu") {
     const action = menuActionForDigit(c)
     if (action) {
@@ -47,7 +56,6 @@ export function handleKey(key: Key, deps: KeyHandlerDeps): boolean {
       return true
     }
     if (key.text && key.text.length === 1) {
-      console.log("DEBUG append", JSON.stringify(key.text), state.input.visible)
       state.input.value += key.text
       return true
     }

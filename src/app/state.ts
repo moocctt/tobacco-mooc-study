@@ -11,8 +11,8 @@ export type Overlay =
 
 export type Activity =
   | { kind: "idle" }
-  | { kind: "op"; label: string; aborted?: boolean }
-  | { kind: "qr"; aborted?: boolean }
+  | { kind: "op"; label: string; controller?: AbortController }
+  | { kind: "qr"; controller?: AbortController }
 
 export interface InputState {
   visible: boolean

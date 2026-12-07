@@ -7,7 +7,7 @@ const isUnattended = /\bsyncProgress\(depth2\)/.test(src);
 const out = [];
 const check = (label, ok) => out.push(`${ok ? "PASS" : "FAIL"} ${label}`);
 
-check("createPanel 接受 submittedWord 参数", /submittedWord = "已记录"/.test(src));
+check("createPanel 接受 submittedWord 参数", /submittedWord = "已上报"/.test(src));
 check("副行使用 submittedWord 变量", /bits\.push\(`\$\{submittedWord\} \$\{/.test(src));
 check("格式化时长函数存在", /function fmtDuration\(/.test(src));
 check("不再用上报速度外推 ETA", !/\(dur - loc\) \/ \(loc \/ el\)/.test(src));

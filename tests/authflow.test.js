@@ -66,7 +66,7 @@ function makeEngine() {
     let reloaded = false;
     runHandler(r, { log: (m) => logs.push(m) }, { stopFlag: false }, (fn, ms) => { timers.push(ms); if (typeof fn === "function") fn(); }, { reload: () => { reloaded = true; } });
     check(name, reloaded === wantReload, JSON.stringify({ timers, logs, reloaded }));
-    if (name === "authFailed 不刷新") check("authFailed 给出提示", logs.some((m) => /不自动刷新/.test(m)), JSON.stringify(logs));
+    if (name === "authFailed 不刷新") check("authFailed 给出提示", logs.some((m) => /手动刷新/.test(m)), JSON.stringify(logs));
   }
 
   // 3) unattended 的 autoContinue 成功/失败计数里没有 reload

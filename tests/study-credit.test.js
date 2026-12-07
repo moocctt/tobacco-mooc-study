@@ -88,7 +88,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
     const r = await engine.runAll();
     check("停滞不入账时停下", r.creditHit === true && r.ok === false, JSON.stringify(r));
     check("停在十轮而非五千轮", reportCalls() === 10, JSON.stringify({ r, reportCalls: reportCalls() }));
-    check("日志给出未入账核对", logs.some((m) => /未入账/.test(m)) && logs.some((m) => /核对/.test(m)), logs.join(" | "));
+    check("日志给出未入账核对", logs.some((m) => /未增长/.test(m)) && logs.some((m) => /核对/.test(m)), logs.join(" | "));
   }
 
   {
@@ -98,7 +98,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
     });
     const r = await engine.runAll();
     check("rem归零但学时不涨也停", r.creditHit === true && r.ok === false, JSON.stringify(r));
-    check("完成前做服务端核验", reportCalls() === 3 && logs.some((m) => /服务端学时未增长/.test(m)), JSON.stringify({ r, reportCalls: reportCalls(), logs }));
+    check("完成前做服务端核验", reportCalls() === 3 && logs.some((m) => /未增长/.test(m)), JSON.stringify({ r, reportCalls: reportCalls(), logs }));
   }
 
   {
@@ -109,7 +109,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
     });
     const r = await engine.runAll();
     check("finishStatus完成时不误停", r.ok === true && r.creditHit === false, JSON.stringify(r));
-    check("完成时不再报未入账", !logs.some((m) => /服务端学时未增长/.test(m)), logs.join(" | "));
+    check("完成时不再报未入账", !logs.some((m) => /平台连续/.test(m)), logs.join(" | "));
   }
 
   for (const [name, ok, extra] of results) {

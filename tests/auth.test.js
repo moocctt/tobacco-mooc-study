@@ -49,7 +49,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   } catch (e) {
     errA = e;
   }
-  check("A 401 无新令牌抛错", errA && /登录态已失效/.test(errA.message), errA && errA.message);
+  check("A 401 无新令牌抛错", errA && /登录已过期/.test(errA.message), errA && errA.message);
   check("A 错误带 auth 标记", errA && errA.auth === true);
   check(
     "A 没有请求 app-login",
@@ -90,7 +90,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   } catch (e) {
     errC = e;
   }
-  check("C 90901 抛 auth 错误", errC && errC.auth === true && /登录态已失效/.test(errC.message));
+  check("C 90901 抛 auth 错误", errC && errC.auth === true && /登录已过期/.test(errC.message));
 
   // D: 换新令牌后重试，第二次仍鉴权失败 -> 只重试一次就抛，绝不无限循环
   let callsD = 0;

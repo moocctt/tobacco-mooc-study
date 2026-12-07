@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         烟草网络学院 · 快速刷课学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.26
+// @version      0.0.27
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
-// @description  快速模式刷课：按单档秒数回填开始时间、快速批量上报（600s/轮、轮间仅歇 1 秒），一门课几分钟刷完。与「无人值守学习助手」互斥运行。非官方工具，使用风险自担。
+// @description  快速模式刷课：回填开始时间并批量上报学时（每次最多 90 秒、轮间约 1 秒），一门课几分钟刷完。与「无人值守学习助手」互斥运行。非官方工具，使用风险自担。
 // @author       tobacco-mooc-study
 // @match        https://mooc.ctt.cn/*
 // @noframes
@@ -17,7 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
-  var SCRIPT_VERSION = "0.0.26";   // 发版脚本同步更新（与 @version / 徽章一致）
+  var SCRIPT_VERSION = "0.0.27";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {
@@ -44,7 +44,7 @@
       if (!next || next === token) return;
       token = next;
       tokenOrigin = origin;
-      log("已捕获令牌（登录态待验证）");
+      log("已读取登录信息，正在验证");
       const ws = tokenWaiters;
       tokenWaiters = [];
       ws.forEach((w) => w());
@@ -203,16 +203,16 @@
         // 页面自己请求里捕获的令牌比 localStorage 新，不能回读旧值把它降级
         if (!hunter2.tokenOrigin || hunter2.tokenOrigin() !== "hook") hunter2.tokenFromStorage();
         if (hunter2.getToken() && hunter2.getToken() !== before) {
-          log("\u5DF2\u6355\u83B7\u5230\u65B0\u4EE4\u724C, \u91CD\u8BD5\u8BF7\u6C42");
+          log("登录信息有更新，重试请求");
           return req(method, path, { params, data }, true);
         }
-        log("\u767B\u5F55\u6001\u5931\u6548, \u8BF7\u5237\u65B0\u9875\u9762\u91CD\u65B0\u767B\u5F55");
-        const err = new Error("\u767B\u5F55\u6001\u5DF2\u5931\u6548 \u2014\u2014 \u811A\u672C\u53EA\u4F7F\u7528\u4F60\u5F53\u524D\u9875\u9762\u7684\u767B\u5F55\u6001, \u8BF7\u5237\u65B0\u9875\u9762\u91CD\u65B0\u767B\u5F55\u540E\u518D\u542F\u52A8");
+        log("登录已过期，请刷新页面重新登录");
+        const err = new Error("登录已过期 —— 脚本只使用你当前页面的登录状态，请刷新页面重新登录后再启动");
         err.auth = true;
         throw err;
       }
       if (authError) {
-        const err = new Error(body && body.errorCode ? `登录态失效 (errorCode ${body.errorCode}) —— 已重试仍失败, 请刷新页面重新登录` : `登录态失效 (HTTP ${res.status}) —— 已重试仍失败, 请刷新页面重新登录`);
+        const err = new Error(body && body.errorCode ? `登录已过期（errorCode ${body.errorCode}）—— 已重试仍失败，请刷新页面重新登录` : `登录已过期（HTTP ${res.status}）—— 已重试仍失败，请刷新页面重新登录`);
         err.auth = true;
         throw err;
       }
@@ -342,14 +342,14 @@
       if (dropped.length) {
         const reasons = dropped.slice(0, 10).map((t) => {
           const why = [];
-          if (![1, 2].includes(t.status)) why.push(`status=${t.status}`);
-          if (![1, 2].includes(t.businessType)) why.push(`businessType=${t.businessType}`);
-          if (DONE.has(t.finishStatus)) why.push(`finish=${t.finishStatus}`);
+          if (![1, 2].includes(t.status)) why.push("状态异常");
+          if (![1, 2].includes(t.businessType)) why.push("非课程任务");
+          if (DONE.has(t.finishStatus)) why.push("已完成");
           if (t.expired) why.push("过期");
           if (t.sourceForm === 0 || t.isRequired === 0) why.push("选修");
           return `${String(t.name || "").slice(0, 16)}(${why.join("/") || "未知"})`;
         });
-        log(`不在处理范围的任务 ${dropped.length} 个: ${reasons.join("; ")}${dropped.length > 10 ? " …" : ""}`);
+        log(`跳过 ${dropped.length} 个任务：${reasons.join("；")}${dropped.length > 10 ? " …" : ""}`);
       }
       return kept;
     }
@@ -552,10 +552,10 @@
           const serverStudied = snap ? snap.studied : null;
           const grew = serverStudied !== null && serverStudied > lastStudied;
           if (grew) lastStudied = serverStudied;
-          log(`[\u6838\u5BF9] \u5DF2\u62A5 ${submitted}s | rem ${rem}s | \u670D\u52A1\u7AEF\u5B66\u65F6 ${serverStudied === null ? "?" : serverStudied + "s"} | finish ${snap ? snap.finish : "?"} | ${grew ? "\u5DF2\u5165\u8D26" : "\u672A\u589E\u957F"}`);
+          log(`[核对] 已上报 ${Math.round(submitted / 60)} 分钟，平台已入账 ${serverStudied === null ? "未知" : Math.round(serverStudied / 60) + " 分钟"}，本节剩余 ${Math.round(rem / 60)} 分钟（${grew ? "已入账" : "未增长"}）`);
           if (!grew && !remDropped && stagnantReports >= DIAG_STALL_REPORTS) {
             throw new StudyNotCredited(
-              `\u8FDE\u7EED ${stagnantReports} \u8F6E\u5269\u4F59\u65F6\u957F\u4E0E\u670D\u52A1\u7AEF\u5B66\u65F6\u5747\u672A\u589E\u957F\uFF08\u5DF2\u62A5 ${submitted}s, \u670D\u52A1\u7AEF ${serverStudied === null ? "?" : serverStudied + "s"}\uFF09\uFF0C\u505C\u6B62\u7A7A\u8F6C\uFF0C\u591A\u4E3A\u5F53\u65E5\u5B66\u65F6\u914D\u989D\u5DF2\u7528\u5C3D`,
+              `平台连续 ${stagnantReports} 次没记上学时（已上报 ${submitted}s，平台 ${serverStudied === null ? "?" : serverStudied + "s"}），停止空转；多为今日 24 学时已用完`,
               { rem, serverStudied, submitted, finish: snap ? snap.finish : null }
             );
           }
@@ -654,7 +654,7 @@
       state2.running = true;
       state2.stopFlag = false;
       // 平台按端单会话（enableUnique=1）：手动点课学习会另起会话，把脚本令牌顶下线（401 风暴）
-      log("\u26A0 \u811A\u672C\u8FD0\u884C\u4E2D\u8BF7\u4E0D\u8981\u624B\u52A8\u70B9\u8BFE\u7A0B\u5B66\u4E60\uFF08\u4E5F\u522B\u5728 App/\u7F51\u9875\u7AEF\u540C\u65F6\u5B66\u4E00\u95E8\u8BFE\uFF09\uFF1A\u5E73\u53F0\u6309\u7AEF\u5355\u4F1A\u8BDD\uFF0C\u591A\u5F00\u4F1A\u4E92\u76F8\u9876\u4E0B\u7EBF\u3002");
+      log("⚠ 运行中别在其它标签页或 App 学同一门课：平台只认一个登录端，会把脚本顶下线。");
       ui();
       let failCount = 0, quotaHit = false, creditHit = false;
       const bid = currentBid2();
@@ -666,10 +666,10 @@
           log(`\u5F53\u524D\u4E3A\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 ${config2.coursePageLabel}`);
           try {
             const [ok, total] = await runCourse(bid);
-            if (state2.stopFlag) log(`\u25A0 \u5DF2\u505C\u6B62 (${ok}/${total})`);
+            if (state2.stopFlag) log(`■ 已停止：完成 ${ok}/${total}`);
             else if (ok < total) {
               failCount += 1;
-              log(`\u26A0 \u672A\u5B8C\u6210 (${ok}/${total})`);
+              log(`⚠ 有 ${total - ok} 项未完成（${ok}/${total}）`);
             }
           } catch (e) {
             if (e instanceof QuotaExhausted) quotaHit = true;
@@ -699,12 +699,12 @@
           // 平台单日学时配额 24 学时：任务估时超过就提前提示，今天学不完的明天继续
           const estSec = targets.reduce((n, t) => n + (Number(t.duration) > 0 ? Number(t.duration) : 0), 0);
           if (estSec > 24 * 3600) {
-            log(`\u26A0 \u5F85\u5B66\u4EFB\u52A1\u4F30\u65F6 ${(estSec / 3600).toFixed(1)} \u5B66\u65F6, \u8D85\u8FC7\u5E73\u53F0\u6BCF\u65E5 24 \u5B66\u65F6\u914D\u989D: \u4ECA\u5929\u5B66\u4E0D\u5B8C\u7684\u8BF7\u660E\u5929\u7EE7\u7EED`);
+            log(`⚠ 待学任务约 ${(estSec / 3600).toFixed(1)} 学时，超过平台每日 24 学时上限：今天学不完的明天继续`);
           }
           state2.prog.coursesTotal = targets.length;
           ui();
           log(`\u5F53\u524D\u4E0D\u662F\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 \u6267\u884C\u4E2A\u4EBA\u5B66\u4E60\u4EFB\u52A1: \u672A\u5B8C\u6210 ${targets.length} \u95E8`);
-          if (!targets.length) log("\u6CA1\u6709\u672A\u5B8C\u6210\u7684\u5B66\u4E60\u4EFB\u52A1");
+          if (!targets.length) log("没有待学任务");
           for (const t of targets) {
             if (state2.stopFlag) {
               log("\u5DF2\u505C\u6B62");
@@ -714,7 +714,7 @@
               const [ok, total] = await runCourse(t.businessId);
               if (ok < total) {
                 failCount += 1;
-                log(`\u26A0 ${String(t.name || "").slice(0, 20)} \u672A\u5B8C\u6210 (${ok}/${total})`);
+                log(`⚠ ${String(t.name || "").slice(0, 20)}：完成 ${ok}/${total}`);
               }
             } catch (e) {
               if (e instanceof QuotaExhausted) {
@@ -741,8 +741,8 @@
             await sleep(config2.taskGapMs());
           }
         }
-        if (quotaHit) log("⚠ 当日 24 小时学时配额已用完, 已停止 (次日再试)");
-        else if (creditHit) log("⚠ 服务端学时未入账, 已停止——很可能是当天 24 小时学时配额已用完, 暂时无法继续刷学时, 次日再试; 若次日仍如此, 可能是平台验证防护");
+        if (quotaHit) log("⚠ 今日 24 学时已到上限，已停止；明天再试");
+        else if (creditHit) { log("⚠ 平台没把学时记上，已停止"); log("   可能今天 24 学时已用完，明天再试；仍不行再看日志"); }
         else if (!state2.stopFlag) {
           if (mode === "course") log(failCount ? `\u26A0 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u5904)` : "\u2705 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5");
           else log(failCount ? `\u26A0 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u95E8)` : "\u2705 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5");
@@ -877,7 +877,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     title,
     fallbackColor,
     consoleTag,
-    submittedWord = "已记录",
+    submittedWord = "已上报",
     hasToken = () => true,
     onLogin = () => {},
     state: state2,
@@ -914,17 +914,34 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       }
       console.log(`[${consoleTag}] ${msg}`);
     }
+    // 生活化档位：阈值(ms) → 文案。etaSense 与迟滞共用同一张表，避免两处漂移。
+    const LIFE_BANDS = [
+      [0.15 * 6e4, "⚡️ 一眨眼"],
+      [1 * 6e4, "💧 喝口水的功夫"],
+      [5 * 6e4, "🎵 一首歌"],
+      [15 * 6e4, "☕️ 一杯咖啡"],
+      [45 * 6e4, "📺 一集短剧"],
+      [100 * 6e4, "📺 一集电视剧"],
+      [180 * 6e4, "🎬 一场电影"],
+      [480 * 6e4, "🌤️ 大半天"],
+      [Infinity, "😴 睡一觉"],
+    ];
     function etaSense(ms) {
-      const m = ms / 6e4;
-      if (m < 0.15) return "一眨眼";
-      if (m < 1) return "喝口水的功夫";
-      if (m < 5) return "一首歌";
-      if (m < 15) return "一杯咖啡";
-      if (m < 45) return "一集短剧";
-      if (m < 100) return "一集电视剧";
-      if (m < 180) return "一场电影";
-      if (m < 480) return "大半天";
+      const v = Math.max(0, Number(ms) || 0);
+      for (const [limit, text] of LIFE_BANDS) if (v < limit) return text;
       return "睡一觉";
+    }
+    // ETA 每轮按实测速率重算，档位会来回跳；新档需连续稳定 3 秒才采纳。
+    let lifeIdx = -1, lifeWant = -1, lifeWantAt = 0;
+    function stableLife(ms, now = Date.now()) {
+      const v = Math.max(0, Number(ms) || 0);
+      const idx = v > 0 ? LIFE_BANDS.findIndex(([limit]) => v < limit) : -1;
+      if (idx < 0) { lifeIdx = -1; lifeWant = -1; lifeWantAt = 0; return ""; }
+      if (idx === lifeIdx) { lifeWant = -1; return LIFE_BANDS[lifeIdx][1]; }
+      if (lifeIdx < 0) { lifeIdx = idx; lifeWant = -1; return etaSense(v); }
+      if (idx !== lifeWant) { lifeWant = idx; lifeWantAt = now; }
+      else if (now - lifeWantAt >= 3e3) { lifeIdx = idx; lifeWant = -1; return LIFE_BANDS[idx][1]; }
+      return LIFE_BANDS[lifeIdx][1];
     }
     function fmtEta(ms) {
       if (!(ms > 1e3)) return "";
@@ -1003,7 +1020,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       if (subEl) {
         const bits = [];
         if (state2.running) {
-          if (state2.round) bits.push(`第 ${state2.round} 轮`);
+          if (state2.round) bits.push(`第 ${state2.round} 次上报`);
           const tot = Math.trunc(Number(p.sectionTotalSec) || 0);
           const sub = Math.trunc(Number(state2.submitted) || 0);
           if (tot) bits.push(`${submittedWord} ${fmtDuration(p.sectionSec)} / 共 ${fmtDuration(tot)}`);
@@ -1029,8 +1046,11 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
           label = "正在停止…";
           disabled = true;
         } else if (state2.running) {
-          const life = totalEtaMs ? etaSense(totalEtaMs) : "";
-          label = `学习中${pctText}${life ? ` · ${life}` : ""}`;
+          // 配额临界：今天刷不完的明天继续，别用时间类比误导；该状态优先于 ETA 档位。
+          const quotaSoon = !!state2.dayQuotaNotified || Number(state2.daySubmitted) > 22 * 3600;
+          const quotaText = state2.dayQuotaNotified ? "🌙 今天已到上限，明天继续" : "⏳ 今天快到上限，明天继续";
+          const life = quotaSoon ? quotaText : stableLife(totalEtaMs);
+          label = `学习中${pctText}${life ? ` · ${quotaSoon ? life : `预计还需约 ${life}`}` : ""}`;
         } else if (otherTask) {
           label = "另一个标签页学习中";
           disabled = true;
@@ -1386,7 +1406,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     title: "快速学习助手",
     fallbackColor: "#b35900",
     consoleTag: "快速刷课",
-    submittedWord: "已记录",
+    submittedWord: "已上报",
     hasToken: () => !!hunter.getToken(),
     onLogin: () => { location.hash = "#/login"; },
     state,
@@ -1395,12 +1415,12 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     gm,
     onStart: () => {
       if (!hunter.getToken()) {
-        panel.log("请先登录学习平台");
+        panel.log("请先登录烟草网络学院");
         return;
       }
       if (state.running) {
         state.stopFlag = true;
-        panel.log("\u6B63\u5728\u505C\u6B62(\u7B49\u5F53\u524D\u8F6E\u7ED3\u675F)\u2026");
+        panel.log("正在停止（等本次上报结束）…");
         panel.ui();
       } else if (guard.held(INSTANCE)) {
         panel.log("\u26D4 \u53E6\u4E00\u4E2A\u6807\u7B7E\u9875\u7684\u5B66\u4E60\u811A\u672C\u6B63\u5728\u8FD0\u884C, \u4E0D\u542F\u52A8(\u9632\u591A\u5F00)");
@@ -1409,10 +1429,10 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
         guard.hold(INSTANCE);
         engine.runAll().then((r) => {
           if (r && r.ok && !state.stopFlag) {
-            panel.log("\u21BB 2 \u79D2\u540E\u5237\u65B0\u9875\u9762\u4EE5\u66F4\u65B0\u8FDB\u5EA6\u2026");
+            panel.log("↻ 2 秒后自动刷新，更新进度…");
             setTimeout(() => location.reload(), 2e3);
           } else if (r && r.authFailed) {
-            panel.log("\u2717 \u767B\u5F55\u6001\u5931\u6548, \u5DF2\u505C\u6B62(\u4E0D\u81EA\u52A8\u5237\u65B0)");
+            panel.log("✗ 登录已过期，已停止（请手动刷新）");
           }
         }).catch((e) => panel.log(`\u2717 ${e && e.message || e}`)).finally(() => guard.release(INSTANCE));
       }
@@ -1433,10 +1453,10 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     try {
       await verifier.req("GET", API.TASKS);
       // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录
-      panel.log("登录态可用（已能获取学习任务）");
+      panel.log("登录已验证（能读取学习任务）");
     } catch (e) {
       if (e && e.auth && hunter.getToken() === checked) {
-        hunter.clearToken("登录态不可用（获取学习任务失败），请在页面重新登录");
+        hunter.clearToken("登录不可用（读不到学习任务），请重新登录");
         panel.ui();
       }
     }
@@ -1499,11 +1519,11 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     const b = panel.getBox();
     b.style.display = b.style.display === "none" ? "" : "none";
   });
-  GM_registerMenuCommand("\u8BBE\u7F6E\u5355\u6863\u79D2\u6570(\u226530)", () => {
-    const v = Number(prompt("\u6BCF\u4E2A\u5C0F\u8282\u6BCF\u6B21\u4E0A\u62A5\u7684\u79D2\u6570(\u226530, \u9ED8\u8BA4600):", String(gm.getValue("chunk") || 600)));
+  GM_registerMenuCommand("设置单次上报秒数（30–86400）", () => {
+    const v = Number(prompt("每次上报秒数（30–86400，默认 600；平台最多按 90 秒计）：", String(gm.getValue("chunk") || 600)));
     if (Number.isFinite(v) && v >= 30 && v <= 86400) {
       gm.setValue("chunk", Math.trunc(v));
-      panel.log(`\u5355\u6863\u79D2\u6570 \u2192 ${Math.trunc(v)}`);
-    } else if (v) panel.log("\u79D2\u6570\u65E0\u6548(\u987B 30\u201586400)");
+      panel.log(`单次上报档位 → ${Math.trunc(v)} 秒（平台最多按 90 秒计）`);
+    } else if (v) panel.log("秒数无效（须 30–86400）");
   });
 })();

@@ -1,0 +1,48 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { createStudyGateway, parseTasks, parseHours, bearerHeader } from "../src/backend/index.ts"
+
+test("bearer header uses double underscore", () => {
+  assert.equal(bearerHeader("tok"), "Bearer__tok")
+  assert.notEqual(bearerHeader("tok"), "Bearer tok")
+})
+
+test("parse hours rejects missing hourSelf", () => {
+  assert.throws(() => parseHours({ requireCourseHour: 50 }), /hourSelf/)
+  const hours = parseHours({ hourSelf: 10, requireCourseHour: 50, hourTrain: 5, requireClassHour: 90 })
+  assert.equal(hours.hourSelf, 10)
+})
+
+test("parse finish status 2 and 4 as done, expired excluded", () => {
+  const rows = parseTasks([
+    { id: "a", name: "A", businessType: 1, status: 2, finishStatus: 2, expired: false },
+    { id: "b", name: "B", businessType: 1, status: 2, finishStatus: 4, expired: false },
+    { id: "c", name: "C", businessType: 1, status: 2, finishStatus: 0, expired: true },
+    { id: "d", name: "D", businessType: 3, status: 2, finishStatus: 0, expired: false },
+  ])
+  assert.deepEqual(rows.map((r) => r.bid), ["a", "b"])
+})
+
+test("gateway sends Bearer__ header and retries once after 401", async () => {
+  const seen: string[] = []
+  const fetchImpl = async (_url: string, init: any) => {
+    seen.push(String(new Headers(init.headers).get("Authorization")))
+    if (seen.length === 1) return new Response(JSON.stringify({ errorCode: 90901 }), { status: 401 })
+    return new Response(JSON.stringify({ hourSelf: 10, requireCourseHour: 50, hourTrain: 5 }), { status: 200 })
+  }
+  const gateway = createStudyGateway({ fetchImpl, token: () => "tok", refresh: async () => "tok2" })
+  const hours = await gateway.hoursSelf()
+  assert.equal(hours.hourSelf, 10)
+  assert.deepEqual(seen, ["Bearer__tok", "Bearer__tok2"])
+})
+
+test("dry-run gateway does not report progress", async () => {
+  const posts: string[] = []
+  const fetchImpl = async (url: string, init: any) => {
+    if (init.method === "POST") posts.push(url)
+    return new Response(JSON.stringify({}), { status: 200 })
+  }
+  const gateway = createStudyGateway({ fetchImpl, token: () => "tok" })
+  await gateway.runCourse("c1" as any, { mode: "auto", dryRun: true })
+  assert.deepEqual(posts, [])
+})

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   python-tests:
-    if: github.ref_name == 'main' || github.ref_name == 'tui'
+    if: github.ref_name == 'main'
     strategy:
       fail-fast: false
       matrix:
@@ -40,3 +40,21 @@ jobs:
           for f in mooc_tui.py mooc_auto_study.py; do
             PYTHONIOENCODING=cp1252 python "$f" --help > /dev/null || exit 1
           done
+
+  typescript-tests:
+    if: github.ref_name == 'tui'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 单元与集成测试
+        run: npm test
+      - name: 覆盖率门槛（100/100/100）
+        run: npm run test:coverage
+      - name: 原生构建
+        run: npm run build

@@ -191,7 +191,6 @@ function seedDemo() {
   });
 }
 const boot = async () => {
-  const now0 = () => Date.now();
   if (isDemo()) {
     globalThis.__demoRun = true;
     globalThis.__demoSearch = [
@@ -209,8 +208,6 @@ const boot = async () => {
       { id: "lib-11", name: "2026\u5E74\u5168\u7701\u7CFB\u7EDF\u4ECE\u4E1A\u4EBA\u5458\u5B89\u5168\u751F\u4EA7\u518D\u6559\u80B2\u7F51\u7EDC\u57F9\u8BAD", kind: "\u4E13\u9898", typeId: 2, courseHour: 12 }
     ];
     seedDemo();
-    const rows = getState().rows.filter((r) => r.required === "\u5FC5\u4FEE" && r.state !== "\u5DF2\u5B8C\u6210" && r.state !== "\u5DF2\u8FC7\u671F");
-    window.__demoCalendar = rows.map((r, i) => ({ businessId: r.bid, name: r.name, businessType: r.type === "\u4E13\u9898" ? 2 : 1, endTime: (r.push_ts || now0()) + 864e5 * (i + 3) }));
     return;
   }
   try {
@@ -559,11 +556,21 @@ function tokenStatusOf(key) {
   const tail = canRenew ? "" : qr ? "\uFF08\u5230\u671F\u9700\u91CD\u65B0\u626B\u7801\uFF09" : "\uFF08\u5230\u671F\u9700\u91CD\u65B0\u767B\u5F55\uFF09";
   return { leftMs: left, ttlMs: ttl, label: `${text}${tail}`, kind: left < 864e5 ? "warn" : "ok" };
 }
-function openPlatformHome() {
+const TRUSTED_OPEN_HOST = "mooc.ctt.cn";
+function openTrusted(url) {
   try {
-    window.open("https://mooc.ctt.cn/", "_blank", "noopener,noreferrer");
+    const u = new URL(String(url), `https://${TRUSTED_OPEN_HOST}/`);
+    if (u.hostname !== TRUSTED_OPEN_HOST) return;
+    const a = document.createElement("a");
+    a.href = u.href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.click();
   } catch {
   }
+}
+function openPlatformHome() {
+  openTrusted("https://mooc.ctt.cn/");
   try {
     const g = globalThis;
     void g.chrome?.storage?.local?.set?.({ "mooc.awaitImport": Date.now() });
@@ -580,10 +587,7 @@ function openPlatformLoggedIn() {
     return;
   }
   const url = platformSsoUrl(token);
-  try {
-    window.open(url, "_blank", "noopener,noreferrer");
-  } catch {
-  }
+  openTrusted(url);
   toast("\u5DF2\u7528\u5F53\u524D\u767B\u5F55\u6001\u6253\u5F00\u5B98\u7F51\uFF08\u4F1A\u9876\u6389\u8BE5\u8D26\u53F7\u5176\u5B83\u7AEF\u767B\u5F55\uFF09", "info", 5e3);
 }
 const AP = { on: "mooc.autopilot", queue: "mooc.autopilotQueue", status: "mooc.autopilotStatus", account: "mooc.autopilotAccount" };
@@ -612,10 +616,7 @@ function openAutopilotTab(url) {
     } catch {
     }
   }
-  try {
-    window.open(url, "_blank", "noopener,noreferrer");
-  } catch {
-  }
+  openTrusted(url);
 }
 async function startAutopilot(list, opts = {}) {
   const s = apStorage();
@@ -675,6 +676,313 @@ async function startAutopilotFromLibrary(row) {
   };
   return startAutopilot(getState().rows || [], { lead });
 }
+async function switchAccount(key) {
+  try {
+    const d = await api.consoleApi.switchAccount(key);
+    invalidate("all");
+    setState({ accounts: d.accounts });
+    try {
+      const g = globalThis;
+      if (g.chrome?.storage?.local?.set) void g.chrome.storage.local.set({ "mooc.activeAccount": key });
+    } catch {
+    }
+    toast("\u5DF2\u5207\u6362\u8D26\u53F7", "ok");
+    await refreshAll();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+async function addAccount(username, password, remember = false) {
+  const st = loginStatus(username);
+  if (!st.allowed) {
+    throw new Error(st.waitMs > 6e4 ? `\u5DF2\u6682\u505C\u767B\u5F55\uFF1A\u8BE5\u8D26\u53F7\u5931\u8D25 ${st.fails} \u6B21\uFF0C\u4E3A\u907F\u514D\u88AB\u5E73\u53F0\u5C01\u7981\uFF08\u4E00\u5929\uFF09\uFF0C\u8BF7 ${Math.ceil(st.waitMs / 6e4)} \u5206\u949F\u540E\u518D\u8BD5` : `\u64CD\u4F5C\u8FC7\u5FEB\uFF1A\u8BF7 ${Math.ceil(st.waitMs / 1e3)} \u79D2\u540E\u518D\u63D0\u4EA4\uFF08\u5E73\u53F0\u9650\u5236\u767B\u5F55\u9891\u7387\uFF09`);
+  }
+  recordAttempt(username);
+  let d;
+  try {
+    d = await api.consoleApi.addAccount(username, password);
+  } catch (ex) {
+    if (!isAuthRejection(ex)) throw ex;
+    const r = recordFailure(username);
+    const hint = r.left > 0 ? `\u5BC6\u7801\u9519\u8BEF ${r.fails} \u6B21\uFF0C\u8FD8\u53EF\u5C1D\u8BD5 ${r.left} \u6B21\u3002\u5E73\u53F0\u591A\u6B21\u5931\u8D25\u4F1A\u5C01\u7981\u8D26\u53F7\u4E00\u5929\uFF0C\u8BF7\u786E\u8BA4\u5BC6\u7801\u540E\u518D\u8BD5\u3002` : `\u5931\u8D25 ${r.fails} \u6B21\uFF0C\u5DF2\u4E34\u65F6\u6682\u505C\u767B\u5F55 ${Math.round(GUARD_POLICY.LOCK_MS / 6e4)} \u5206\u949F\uFF08\u907F\u514D\u8D26\u53F7\u88AB\u5E73\u53F0\u5C01\u7981\u4E00\u5929\uFF09\u3002`;
+    const msg = String(ex.message || "");
+    throw new Error(/90908|90105|422/.test(msg) ? `${hint}
+\uFF08\u5E73\u53F0\u8FD4\u56DE\uFF1A\u8D26\u53F7\u6216\u5BC6\u7801\u4E0D\u6B63\u786E\uFF0C\u6216\u8BE5\u51FA\u53E3 IP \u88AB\u98CE\u63A7\uFF09` : `${msg}
+${hint}`);
+  }
+  recordSuccess(username);
+  if (remember) await putCred(username, password);
+  setState({ accounts: d.accounts, ready: true, loading: true });
+  connectStream();
+  ensureRenewTimer();
+  void refreshAll();
+  return d;
+}
+async function removeAccount(key) {
+  const d = await api.consoleApi.removeAccount(key);
+  await dropCred(key);
+  await dropToken(key);
+  await clearNeedLogin(key).catch(() => {
+  });
+  try {
+    const g = globalThis;
+    const next = (d.accounts || []).find((a) => a.active)?.key || "";
+    if (next) await g.chrome?.storage?.local?.set?.({ "mooc.activeAccount": next });
+    else await g.chrome?.storage?.local?.remove?.(["mooc.activeAccount"]);
+  } catch {
+  }
+  setState({ accounts: d.accounts });
+}
+async function clearCreds() {
+  await clearVault();
+  api.clearPasswords();
+  await clearNeedLogin().catch(() => {
+  });
+  try {
+    const g = globalThis;
+    await g.chrome?.storage?.local?.set?.({
+      "mooc.autopilot": false,
+      "mooc.autopilotStatus": "",
+      "mooc.dueSoon": { n: 0, days: 7 }
+    });
+    await g.chrome?.storage?.local?.remove?.([
+      "mooc.autopilotAccount",
+      "mooc.autopilotQueue",
+      "mooc.autopilotTab",
+      "mooc.autopilotCtx",
+      "mooc.autopilotLog",
+      "mooc.activeAccount"
+    ]);
+  } catch {
+  }
+  const st = api.state;
+  if (st) {
+    st.accounts = [];
+    st.tokens = {};
+    st.runs = [];
+    st.activeKey = null;
+  }
+  setState({ accounts: [], runs: [], busy: null });
+  toast("\u5DF2\u6E05\u9664\u672C\u673A\u4FDD\u5B58\u7684\u51ED\u636E", "ok");
+}
+async function logout() {
+  const key = getState().accounts.find((a) => a.active)?.key;
+  if (key) {
+    await dropCred(key).catch(() => {
+    });
+    await dropToken(key).catch(() => {
+    });
+    await clearNeedLogin(key).catch(() => {
+    });
+  }
+  try {
+    const g = globalThis;
+    await g.chrome?.storage?.local?.set?.({
+      "mooc.autopilot": false,
+      "mooc.autopilotStatus": "\u5DF2\u767B\u51FA\uFF0C\u503C\u5B88\u5DF2\u505C\u6B62",
+      "mooc.dueSoon": { n: 0, days: 7 }
+    });
+    await g.chrome?.storage?.local?.remove?.(["mooc.autopilotAccount", "mooc.autopilotQueue", "mooc.autopilotTab", "mooc.activeAccount"]);
+  } catch {
+  }
+  await api.consoleApi.logout().catch(() => {
+  });
+  try {
+    await globalThis.chrome?.storage?.local?.set({ "mooc.importSuppressed": true });
+  } catch {
+  }
+  invalidate("all");
+  location.reload();
+}
+async function setSettings(patch) {
+  try {
+    const d = await api.consoleApi.settings(patch);
+    setState({ mode: d.mode });
+    toast("\u8BBE\u7F6E\u5DF2\u4FDD\u5B58", "ok", 1800);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+const CACHE_TTL = 6 * 60 * 60 * 1e3;
+const CACHE_MAX = 240;
+const PERSIST_KEY = "mooc.libCache.v1";
+const PERSIST_MAX = 120;
+const pageCache = /* @__PURE__ */ new Map();
+const inflight = /* @__PURE__ */ new Map();
+let queryGen = 0;
+let cacheReady = null;
+let saveTimer = null;
+function loadLibraryCache() {
+  if (cacheReady) return cacheReady;
+  cacheReady = (async () => {
+    try {
+      const s = globalThis.chrome?.storage?.local;
+      if (!s?.get) return;
+      const raw = (await s.get(PERSIST_KEY))?.[PERSIST_KEY];
+      if (!raw || typeof raw !== "object") return;
+      const now = Date.now();
+      for (const [k, v] of Object.entries(raw)) {
+        if (v && now - v.at < CACHE_TTL) pageCache.set(k, v);
+      }
+    } catch {
+    }
+  })();
+  return cacheReady;
+}
+function persistCache() {
+  const s = globalThis.chrome?.storage?.local;
+  if (!s?.set) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      const obj = {};
+      const now = Date.now();
+      const ak = accountKey() + "\0";
+      const all = [...pageCache.entries()];
+      const entries = [...all.filter(([k]) => !k.startsWith(ak)), ...all.filter(([k]) => k.startsWith(ak))].slice(-PERSIST_MAX);
+      for (const [k, v] of entries) if (now - v.at < CACHE_TTL) obj[k] = v;
+      void s.set({ [PERSIST_KEY]: obj });
+    } catch {
+    }
+  }, 400);
+}
+const pageKey = (ak, q, type, page) => `${ak}\0${q}\0${type}\0${page}`;
+const blockKey = (ak, q, type, block, bp) => `${ak}\0${q}\0${type}\0b${block}:${bp}`;
+const pagesPerBlock = (q) => q ? 1 : LIB_BLOCK_PAGES;
+const blockOf = (page, bp) => Math.floor((page - 1) / bp) + 1;
+function getCached(key) {
+  const e = pageCache.get(key);
+  if (!e) return void 0;
+  if (Date.now() - e.at > CACHE_TTL) {
+    pageCache.delete(key);
+    return void 0;
+  }
+  return e.data;
+}
+function putCache(key, data) {
+  pageCache.set(key, { data, at: Date.now() });
+  if (pageCache.size > CACHE_MAX) {
+    const oldest = pageCache.keys().next().value;
+    if (oldest !== void 0) pageCache.delete(oldest);
+  }
+  persistCache();
+}
+function requestBlock(ak, q, type, block, bp, gen) {
+  const bk = blockKey(ak, q, type, block, bp);
+  const hit = inflight.get(bk);
+  if (hit) return hit;
+  const p = api.consoleApi.search(q, type, block, PAGE_SIZE * bp).then((d) => {
+    const items = d.items || [];
+    const total = Number(d.total || 0) || items.length;
+    if (gen === queryGen) {
+      const first = (block - 1) * bp + 1;
+      let cached = 0;
+      for (let i = 0; i < bp; i++) {
+        const slice = items.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE);
+        if (!slice.length) break;
+        putCache(pageKey(ak, q, type, first + i), { items: slice, total });
+        cached++;
+      }
+      if (!cached) putCache(pageKey(ak, q, type, first), { items: [], total: 0 });
+    }
+    return total;
+  }).finally(() => {
+    inflight.delete(bk);
+  });
+  inflight.set(bk, p);
+  return p;
+}
+async function probeLibraryTypes(force = false) {
+  const ak = accountKey();
+  if (!ak || ak === "anon") return null;
+  if (!force) {
+    const hit = readAvailTypes(ak);
+    if (hit) return hit;
+  }
+  const queue = LIBRARY_TYPES.map((t) => t.id);
+  const ok = [];
+  const unknown = [];
+  let failed = 0;
+  const worker = async () => {
+    for (let id = queue.shift(); id !== void 0; id = queue.shift()) {
+      try {
+        const d = await api.consoleApi.search("", id, 1, 1);
+        const n = Number(d?.total) || (Array.isArray(d?.items) ? d.items.length : 0);
+        if (n > 0) ok.push(id);
+      } catch {
+        failed++;
+        unknown.push(id);
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (failed >= 3) return null;
+  // 探针失败 ≠ 该类型没有内容: 有 unknown 时不写缓存, 下次重新探（审计 C10）
+  if (unknown.length) return null;
+  const ids = ok.sort((a, b) => a - b);
+  writeAvailTypes(ak, ids);
+  return ids;
+}
+let searchSeq = 0;
+async function doSearch(q, opts = {}) {
+  const prev = getState();
+  const ak = accountKey();
+  const type = Number(opts.type ?? prev.libType ?? 0);
+  const page = Math.max(1, Number(opts.page ?? 1));
+  const bp = pagesPerBlock(q);
+  const newQuery = q !== prev.searchQuery || type !== prev.libType;
+  if (newQuery) queryGen++;
+  const gen = queryGen;
+  const paging = !!opts.paging && !newQuery;
+  const seq = ++searchSeq;
+  const pk = pageKey(ak, q, type, page);
+  const cached = getCached(pk);
+  setState({
+    searchQuery: q,
+    searching: !cached,
+    libType: type,
+    libPage: page,
+    ...paging || cached ? {} : { searchRows: [], libTotal: 0 }
+  });
+  if (!cached) {
+    try {
+      await requestBlock(ak, q, type, blockOf(page, bp), bp, gen);
+      if (bp > 1 && !getCached(pk)) await requestBlock(ak, q, type, page, 1, gen);
+    } catch {
+      if (seq !== searchSeq) return;
+      setState({ ...paging ? { libPage: prev.libPage } : { searchRows: [], libTotal: 0 }, searching: false });
+      if (!opts.silent) toast("\u641C\u7D22\u5931\u8D25", "err");
+      return;
+    }
+  }
+  if (seq !== searchSeq) return;
+  const data = getCached(pk);
+  const total = resolveLibTotal({ dataTotal: data?.total, hasData: !!data, newQuery, prevTotal: prev.libTotal });
+  setState({ searchRows: data?.items || [], libTotal: total, searching: false });
+  if (bp > 1 && (page - 1) % bp >= bp - 2 && page * PAGE_SIZE < (data?.total || 0)) {
+    void requestBlock(ak, q, type, blockOf(page, bp) + 1, bp, gen).catch(() => {
+    });
+  }
+}
+function invalidate(scope = "all") {
+  const all = scope === "all";
+  if (all || scope === "library") {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    pageCache.clear();
+    inflight.clear();
+    queryGen++;
+    try {
+      const s = globalThis.chrome?.storage?.local;
+      void s?.remove?.(PERSIST_KEY);
+    } catch {
+    }
+  }
+  if (all || scope === "profile") clearProfileSync();
+}
 function forceRefreshAll() {
   invalidate("all");
   void refreshAll();
@@ -683,7 +991,7 @@ function forceRefreshAll() {
     void doSearch(s.searchQuery, { type: s.libType, page: s.libPage, silent: true, paging: true });
   }
 }
-const DEMO_SECTIONS = (bid) => ({
+const DEMO_SECTIONS = (_bid) => ({
   name: "\u793A\u4F8B\u8BFE\u7A0B",
   sections: [
     { section_id: "s1", resource_id: "r1", name: "\u7B2C\u4E00\u7AE0 \u603B\u5219\u4E0E\u7ACB\u6CD5\u76EE\u7684", type: 6, finish: 2, rate: 100 },

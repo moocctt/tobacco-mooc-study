@@ -1,7 +1,3 @@
-"""三分支功能对齐（cli 分支）：F4 今日额度记账、F8 RESULT 行、课程库检索。
-
-TDD：先写（红）→ 移植实现（绿）。
-"""
 import json
 import sys
 

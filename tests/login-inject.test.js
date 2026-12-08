@@ -12,6 +12,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   check("不收集也不保存账密", !/MOOC_PWD[^"\n]*write|writeFileSync\([^)]*pwd/i.test(src));
   check("AES 密钥与应用一致", src.includes('"d8cg8gVakEq9Agup"'));
   check("AES-128-ECB 加密字段", src.includes('createCipheriv("aes-128-ecb"'));
+  check("不手动补 PKCS7（Node 自动 padding）", !/Buffer\.alloc\(pad|pad\s*=\s*16/.test(src));
   check("空字符串原样不加密", /if \(value === ""\) return "";/.test(src));
   check("走 app-login 接口", src.includes("/oauth/api/v1/app-login"));
   check("账密渠道 login-by-user", src.includes("login-by-user"));
@@ -22,6 +23,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   const { encryptField, decryptField, buildLoginBody, injectionJs, login } = mod;
 
   check("加密字段可解密还原", decryptField(encryptField("hello-账密")) === "hello-账密");
+  check("单次 PKCS7 已知向量", encryptField("1") === "N8XxZPBkHR4UcAuMtuMC4Q==");
   check("布尔值按 true/false 加密", decryptField(buildLoginBody({ username: "u", password: "p" }).displayDynamic) === "true");
   check("数字按字符串加密", decryptField(buildLoginBody({ username: "u", password: "p" }).client_id) === "999");
   const body = buildLoginBody({ username: "test-user-001", password: "secret" });

@@ -198,12 +198,16 @@
 │   ├── auth.test.js / authflow.test.js # 登录态与失败路径
 │   ├── engine.test.js / noreport.test.js
 │   └── subline.test.js                 # 副行文案与播放进度
+└── docs/
+    └── lessons-learned.md             # 账密换票、padding、token 边界等排坑记录
 ├── .github/workflows/
 │   ├── userscript-tests.yml            # 4 矩阵 CI：语法检查 + npm test
 │   ├── changelog.yml / live.yml / release.yml
 ```
 
 两脚本共用同一套面板与引擎；零依赖回归测试在 `tests/`，用 `npm test` 运行。
+
+真实账密联调、APP token 与网页 session 边界、双重 padding 等坑位与防呆见 [docs/lessons-learned.md](./docs/lessons-learned.md)。
 
 两个 `.user.js` 是打包产物（单文件 IIFE，内部按 `// src/xxx.js` 分段），9 个模块完全共用：
 `token` `constants` `util` `api` `engine` `lock` `guard` `panel` `routes`，

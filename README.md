@@ -59,6 +59,13 @@ npm run test:coverage # line / branch / function 三项必须 100%
 npm run build         # scriptc 原生构建（可选）
 ```
 
+测试分层：
+
+- `tests/headless.test.ts`：固定终端尺寸 headless 渲染，布局用快照比对。
+- 文本/ANSI 断言：验证菜单、筛选、dry-run 交互与颜色样式。
+- `tests/selectors.test.ts` / `tests/viewModel.test.ts`：布局与视图模型纯函数单测。
+- 布局变更时运行 `npm run test:snapshots` 更新基准，人工检查 diff 后再提交。
+
 CI：`.github/workflows/tests.yml`，`tui` 分支跑 TypeScript 测试与覆盖率，`main` 分支跑 Python 参考实现测试。
 
 领域语义、接口字段与风险说明见 [docs/features.md](docs/features.md)；TS 重写规格见

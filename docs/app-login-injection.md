@@ -48,9 +48,12 @@ Content-Type: application/x-www-form-urlencoded
 
 `tests/course-finish.test.js` 固定课程层结算契约：小节完成后必须批量同步 `course-section-progress`，只读回读 `course-info-progress`，课程层未确认前不报完成，平台异步汇总期间提示稍后复核而不是让用户重新学习。
 
+`tests/class-finish.test.js` 固定班级详情契约：`train-new/class-detail/<id>` 必须识别为班级模式，展开 `class-course/activity-list` 中的在线课程，全部课程完成后只读回读 `class-student/front/center-page` 的结业状态；未结业不报完成。
+
 ## 决策记录
 
 - 油猴脚本只借用页面登录态，不内置账密登录；网页 SPA 登录不在范围内。
 - APP token 只用于 API 授权，不等价于网页 session。
 - 扩展分支的 SSO fragment 方案仅作参考，不迁移到油猴脚本。
 - `0.0.29` 移除面板账密登录，并补齐课程层批量同步、完成态回读与异步复核。
+- `0.0.30` 增加班级详情页识别、班级课程展开与结业状态复核。

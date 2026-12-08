@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 快速刷课学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.29
+// @version      0.0.30
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -17,7 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
-  var SCRIPT_VERSION = "0.0.29";   // 发版脚本同步更新（与 @version / 徽章一致）
+  var SCRIPT_VERSION = "0.0.30";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {
@@ -138,6 +138,7 @@
     REGISTER_STUDY: "/api/v1/course-study/course-front/registerStudy",
     CLASS_COURSES: "/api/v1/training/student/class-course/activity-list",
     CLASS_ACTIVITIES: "/api/v1/training/student/class-activity/activity-list",
+    CLASS_STATUS: "/api/v1/training/student/class-student/front/center-page",
     MAX_STEP: 90
     // 单步上报上限（实测 ≥120s 会被平台静默丢弃）
   };
@@ -274,7 +275,7 @@
   }
   function createEngine({ api: api2, state: state2, config: config2, log = () => {
   }, ui = () => {
-  }, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), lock: lock2 = null, currentBid: currentBid2 = () => "", playSection = null }) {
+  }, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), lock: lock2 = null, currentBid: currentBid2 = () => "", currentClass: currentClass2 = () => "", playSection = null }) {
     function setSectionProgress(submitted, total, t0, depth) {
       const p = state2.prog;
       if (!p) return;
@@ -484,6 +485,33 @@
             sawDone = false;
           }
         }
+        if (streak >= 2) return { ok: true, finish, waited: Date.now() - t0 };
+        if (Date.now() - t0 >= limit) return { ok: false, finish, timedOut: true, waited: Date.now() - t0 };
+        await sleep(gap);
+      }
+    }
+    async function classFinish(classId) {
+      if (!classId) return null;
+      try {
+        const [code, body] = await api2.req("GET", API.CLASS_STATUS, { params: { page: 1, pageSize: 50 } });
+        if (code !== 200 || !body || !Array.isArray(body.items)) return null;
+        const row = body.items.find((it) => String(it.classId) === String(classId));
+        return row ? Number(row.graduateStatus) || 0 : null;
+      } catch (e) {
+        if (e && e.auth) throw e;
+        return null;
+      }
+    }
+    async function waitClassFinish(classId, timeoutMs, intervalMs) {
+      const limit = Math.max(0, Number(timeoutMs) || 0);
+      const gap = Math.max(100, Number(intervalMs) || 1000);
+      const t0 = Date.now();
+      let streak = 0, finish = null;
+      for (;;) {
+        if (state2.stopFlag) return { ok: false, stopped: true, finish };
+        finish = await classFinish(classId);
+        if ([3, 4].includes(Number(finish))) streak += 1;
+        else streak = 0;
         if (streak >= 2) return { ok: true, finish, waited: Date.now() - t0 };
         if (Date.now() - t0 >= limit) return { ok: false, finish, timedOut: true, waited: Date.now() - t0 };
         await sleep(gap);
@@ -734,12 +762,62 @@
       log("⚠ 运行中别在其它标签页或 App 学同一门课：平台只认一个登录端，会把脚本顶下线。");
       ui();
       let failCount = 0, quotaHit = false, creditHit = false, pendingCount = 0;
+      const classId = currentClass2 ? currentClass2() : "";
       const bid = currentBid2();
-      const mode = bid ? "course" : "tasks";
-      state2.prog = { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: bid ? 1 : 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null };
+      const mode = classId ? "class" : bid ? "course" : "tasks";
+      state2.prog = { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null };
       ui();
       try {
-        if (bid) {
+        if (classId) {
+          log("\u5F53\u524D\u4E3A\u73ED\u7EA7\u8BE6\u60C5\u9875 \u2192 \u5C55\u5F00\u73ED\u7EA7\u5728\u7EBF\u8BFE\u7A0B");
+          try {
+            const liveN = await classActivities(classId);
+            const cids = await classCourses(classId);
+            log(`\u73ED\u7EA7\u300C${String(classId).slice(0, 8)}\u2026\u300D\u5C55\u5F00\u4E3A\u5728\u7EBF\u8BFE\u7A0B ${cids.length} \u95E8${liveN ? `, \u76F4\u64AD/\u6D3B\u52A8 ${liveN} \u573A\u9700\u6309\u65F6\u53C2\u52A0, \u4E0D\u4EE3\u5904\u7406` : ""}`);
+            state2.prog.coursesTotal = cids.length;
+            ui();
+            if (!cids.length) log("\u73ED\u7EA7\u6CA1\u6709\u5728\u7EBF\u8BFE\u7A0B");
+            for (const cid of cids) {
+              if (state2.stopFlag) break;
+              try {
+                const [ok, total, confirmed] = await runCourse(cid);
+                if (ok < total) {
+                  failCount += 1;
+                  log(`⚠ \u8BFE\u7A0B ${String(cid).slice(0, 8)}\uFF1A\u5B8C\u6210 ${ok}/${total}`);
+                } else if (confirmed === false) {
+                  pendingCount += 1;
+                  log(`\u23F3 \u8BFE\u7A0B ${String(cid).slice(0, 8)}\uFF1A\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B`);
+                }
+              } catch (e) {
+                if (e instanceof QuotaExhausted) { quotaHit = true; break; }
+                if (e instanceof StudyNotCredited) { creditHit = true; break; }
+                if (e.auth) throw e;
+                failCount += 1;
+                log(`\u2717 \u8BFE\u7A0B\u5931\u8D25: ${e.message}`);
+              }
+              state2.prog.coursesDone += 1;
+              if (state2.prog.coursesTotal > 1 && state2.prog.coursesDone < state2.prog.coursesTotal) {
+                state2.prog.secDone = 0; state2.prog.secTotal = 0; state2.prog.curFrac = 0;
+                state2.prog.sectionSec = 0; state2.prog.sectionTotalSec = 0;
+              }
+              ui();
+              await sleep(config2.taskGapMs());
+            }
+            if (!state2.stopFlag && !quotaHit && !creditHit && failCount === 0 && cids.length) {
+              const rawWait = typeof config2.waitFinishMs === "function" ? config2.waitFinishMs() : config2.waitFinishMs;
+              const waitMs = Math.max(0, Number(rawWait) || 0);
+              const rawGap = typeof config2.waitFinishIntervalMs === "function" ? config2.waitFinishIntervalMs() : config2.waitFinishIntervalMs;
+              const w = await waitClassFinish(classId, waitMs, rawGap);
+              if (w.ok) log("[\u590D\u6838] \u73ED\u7EA7\u5DF2\u7ED3\u4E1A");
+              else { pendingCount += 1; log("\u23F3 \u73ED\u7EA7\u5728\u7EBF\u8BFE\u7A0B\u5DF2\u5B8C\u6210\uFF0C\u4F46\u5E73\u53F0\u5C1A\u672A\u7ED3\u4E1A\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60"); }
+            }
+          } catch (e) {
+            if (e instanceof QuotaExhausted) quotaHit = true;
+            else if (e instanceof StudyNotCredited) creditHit = true;
+            else if (e.auth) throw e;
+            else { failCount += 1; log(`\u2717 \u73ED\u7EA7\u5904\u7406\u5931\u8D25: ${e.message}`); }
+          }
+        } else if (bid) {
           log(`\u5F53\u524D\u4E3A\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 ${config2.coursePageLabel}`);
           try {
             const [ok, total, confirmed] = await runCourse(bid);
@@ -1466,6 +1544,15 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       return "";
     }
   }
+  function currentClassFromHash(hash) {
+    try {
+      const h = decodeURIComponent(hash || "");
+      const m = h.match(/train-new\/class-detail\/([^&/?#]+)/);
+      return m ? m[1] : "";
+    } catch {
+      return "";
+    }
+  }
   var AUTH_PAGE_RE = /#\/(?:login|register|forget|auth)\b/i;
   var isAuthPage = (hash) => AUTH_PAGE_RE.test(hash || "");
 
@@ -1516,6 +1603,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
   var guard = createSessionGuard(gm);
   config.canStart = () => guard.hold(INSTANCE);
   var currentBid = () => currentBidFromHash(location.hash);
+  var currentClass = () => currentClassFromHash(location.hash);
   var engine;
   var panel = createPanel({
     prefix: "uf",
@@ -1554,7 +1642,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       }
     }
   });
-  engine = createEngine({ api, state, config, log: panel.log, ui: panel.ui, lock, currentBid });
+  engine = createEngine({ api, state, config, log: panel.log, ui: panel.ui, lock, currentBid, currentClass });
   setInterval(() => {
     if (state.running) guard.hold(INSTANCE);
   }, 15e3);

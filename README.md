@@ -59,6 +59,22 @@ npm run test:coverage # line / branch / function 三项必须 100%
 npm run build         # scriptc 原生构建（可选）
 ```
 
+## Web 渲染层（xterm.js）
+
+TUI 状态机、动作、键位和视图模型完全复用 `src/app/`；Web 只负责渲染与输入桥接：
+
+```bash
+npm run dev:web       # Vite http://127.0.0.1:4173
+npm run build:web     # dist/web
+npm run test:e2e      # Playwright Pixel 7 + iPhone 13
+```
+
+- 桌面/Android：xterm.js + FitAddon，按 `viewModel` 输出 ANSI。
+- iOS：`?renderer=dom` 或 UA 检测，降级为 DOM span 渲染。
+- 触屏按键条：主操作键与数字菜单键，触控目标 ≥44px。
+- `visualViewport.resize/scroll` 更新 `--app-height` 并重新 fit，软键盘不遮挡终端。
+- Web 网关是内存演示数据；真实平台接入仍走 TUI 的 `StudyGateway` 契约，不把凭据放进浏览器。
+
 测试分层：
 
 - `tests/headless.test.ts`：固定终端尺寸 headless 渲染，布局用快照比对。

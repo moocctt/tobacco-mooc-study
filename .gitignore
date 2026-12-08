@@ -28,6 +28,9 @@ node_modules/
 # 本地设计草稿与覆盖率产物
 .audit/
 coverage/
+dist/
+test-results/
+playwright-report/
 
 # scriptc 原生构建产物
 src/.scriptc/

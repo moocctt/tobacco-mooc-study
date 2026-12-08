@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>烟草网院 TUI</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#screen">跳到终端</a>
+    <header class="topbar">
+      <h1>烟草网院 TUI</h1>
+      <span id="renderer-label" class="badge" data-testid="renderer-label">加载中</span>
+    </header>
+    <main id="screen" class="screen" tabindex="-1" aria-label="终端画面">
+      <div id="terminal" class="terminal" aria-hidden="true"></div>
+      <div id="dom-screen" class="dom-screen" data-testid="dom-screen" role="log" aria-live="polite"></div>
+      <input
+        id="mobile-input"
+        class="mobile-input"
+        type="text"
+        inputmode="text"
+        autocomplete="off"
+        autocapitalize="off"
+        aria-label="终端输入"
+      />
+    </main>
+    <nav class="keybar" aria-label="触屏按键">
+      <div class="keyrow" data-row="main"></div>
+      <div class="keyrow" data-row="digits"></div>
+    </nav>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,9 +1,7 @@
-import { split } from "tui"
 import type { AppState } from "./state.ts"
 import type { Hours, HoursSnapshot } from "../backend/types.ts"
 import { countsOf, hoursText, layoutFor, sortRows, visibleRows } from "./selectors.ts"
 import { MENU_ITEMS } from "./menu.ts"
-import { qrAscii } from "../backend/qr.ts"
 
 export type StyleKey = "normal" | "title" | "muted" | "selected" | "warn" | "error" | "accent"
 
@@ -34,7 +32,23 @@ export function clip(value: string, width: number): string {
   return Array.from(value).slice(0, Math.max(0, width)).join("")
 }
 
-export function viewModel(state: AppState, rect: Rect): DrawOp[] {
+export interface ViewOptions {
+  qrAscii?: (png: Uint8Array, maxWidth: number, invert: boolean) => string
+}
+
+function wideAreas(rect: Rect) {
+  const [, body, footer] = [
+    { ...rect, rows: 4 },
+    { ...rect, y: rect.y + 4, rows: Math.max(0, rect.rows - 5) },
+    { ...rect, y: rect.y + rect.rows - 1, rows: 1 },
+  ]
+  const side = { ...body, columns: 24 }
+  const main = { ...body, x: body.x + 25, columns: Math.max(0, body.columns - 54) }
+  const context = { ...body, x: main.x + main.columns + 1, columns: 28 }
+  return { side, main, context, footer }
+}
+
+export function viewModel(state: AppState, rect: Rect, options?: ViewOptions): DrawOp[] {
   const ops: DrawOp[] = []
   const { columns, rows } = rect
   const add = (area: DrawArea, y: number, value: string, style: StyleKey = "normal") => {
@@ -71,8 +85,9 @@ export function viewModel(state: AppState, rect: Rect): DrawOp[] {
     at(2, 3, `二维码 ${qr.channel === "app" ? "APP" : "微信"} ${qr.invert ? "反色" : "正色"}`, "accent")
     at(2, 4, qr.note, "warn")
     const png = qr.pngs[qr.channel]
-    if (png && png.length) {
-      const lines = qrAscii(png, Math.max(8, columns - 4), qr.invert).split("\n")
+    const renderQr = options?.qrAscii
+    if (png && png.length && renderQr) {
+      const lines = renderQr(png, Math.max(8, columns - 4), qr.invert).split("\n")
       const available = Math.max(0, rows - 6)
       if (lines.length > available) at(2, 5, "码过高，按 o 看 PNG", "warn")
       lines.slice(0, available).forEach((value, i) => at(2, 6 + i, value))
@@ -101,8 +116,7 @@ export function viewModel(state: AppState, rect: Rect): DrawOp[] {
   }
 
   if (mode === "wide") {
-    const [, body, footer] = split(rect, "rows", [4, -1, 1])
-    const [side, main, context] = split(body, "columns", [24, -1, 28], 1)
+    const { side, main, context, footer } = wideAreas(rect)
 
     add(side, 0, "统计 / 筛选", "title")
     add(side, 1, `全部 ${counts.all}`, "muted")

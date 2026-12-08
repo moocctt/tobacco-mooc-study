@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { displayStateOf, isDoneState, layoutFor, visibleRows, sortRows, countsOf, hoursText } from "../src/app/selectors.ts"
+import { displayStateOf, filterRows, isDoneState, layoutFor, visibleRows, sortRows, countsOf, hoursText } from "../src/app/selectors.ts"
 
 test("display state follows finish status, task status, then expired", () => {
   assert.equal(displayStateOf({ finish: 2, status: 2, expired: false }), "已完成(复习)")
@@ -33,6 +33,18 @@ test("visible rows hide completed but keep expired", () => {
   ]
   assert.deepEqual(visibleRows(rows, false).map((r) => r.name), ["doing", "expired"])
   assert.deepEqual(visibleRows(rows, true).map((r) => r.name), ["doing", "done", "expired"])
+})
+
+test("filterRows handles all, today, and text filters", () => {
+  const rows = [
+    { name: "doing", state: "学习中", required: "必修" },
+    { name: "done", state: "已完成", required: "必修" },
+    { name: "new", state: "未开始", required: "选修" },
+  ]
+  assert.deepEqual(filterRows(rows, "").map((r) => r.name), ["doing", "done", "new"])
+  assert.deepEqual(filterRows(rows, "全部").map((r) => r.name), ["doing", "done", "new"])
+  assert.deepEqual(filterRows(rows, "今日").map((r) => r.name), ["doing", "new"])
+  assert.deepEqual(filterRows(rows, "必修").map((r) => r.name), ["doing", "done"])
 })
 
 test("sortRows cycles modes without mutating input", () => {

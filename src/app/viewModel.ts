@@ -1,6 +1,6 @@
 import type { AppState } from "./state.ts"
 import type { Hours, HoursSnapshot } from "../backend/types.ts"
-import { countsOf, hoursText, layoutFor, sortRows, visibleRows } from "./selectors.ts"
+import { countsOf, filterRows, hoursText, layoutFor, sortRows, visibleRows } from "./selectors.ts"
 import { MENU_ITEMS } from "./menu.ts"
 
 export type StyleKey = "normal" | "title" | "muted" | "selected" | "warn" | "error" | "accent"
@@ -71,7 +71,7 @@ export function viewModel(state: AppState, rect: Rect, options?: ViewOptions): D
     at(0, 2, "1全部 2必修 3今日 /筛选", "muted")
   }
   const lastLog = state.logs.at(-1)
-  if (lastLog) at(0, 3, clip(lastLog, columns - 1), "muted")
+  if (lastLog && state.overlay.kind !== "qr") at(0, 3, clip(lastLog, columns - 1), "muted")
 
   if (state.input.visible) {
     const label = state.input.mode === "hours" ? "学时" : state.input.mode === "filter" ? "筛选" : state.input.mode === "user" ? "账号" : "密码"
@@ -89,7 +89,9 @@ export function viewModel(state: AppState, rect: Rect, options?: ViewOptions): D
     if (png && png.length && renderQr) {
       const lines = renderQr(png, Math.max(8, columns - 4), qr.invert).split("\n")
       const available = Math.max(0, rows - 6)
-      if (lines.length > available) at(2, 5, "码过高，按 o 看 PNG", "warn")
+      const qrLog = state.logs.at(-1) ?? ""
+      if (qrLog.includes("二维码图片") || qrLog.includes("图片文件")) at(2, 5, clip(qrLog, columns - 4), "warn")
+      else if (lines.length > available) at(2, 5, "码过高，按 o 看 PNG", "warn")
       lines.slice(0, available).forEach((value, i) => at(2, 6 + i, value))
     }
     return ops
@@ -108,12 +110,21 @@ export function viewModel(state: AppState, rect: Rect, options?: ViewOptions): D
     return ops
   }
 
-  const shown = sortRows(visibleRows(state.allRows, state.showDone), state.sortMode)
-  if (state.filterKey) {
-    const filtered = shown.filter((row) => JSON.stringify(row).includes(state.filterKey))
-    shown.length = 0
-    shown.push(...filtered)
+  if (state.overlay.kind === "sections") {
+    at(2, 3, "小节", "title")
+    const entry = state.overlay.stack.at(-1)
+    if (entry) {
+      at(2, 4, entry.row.name, "selected")
+      entry.data.sections.slice(0, Math.max(0, rows - 7)).forEach((section, i) => {
+        const done = section.finish === 2 || section.finish === 4
+        at(2, 6 + i, `${done ? "✓" : " "} ${i + 1}. ${clip(section.name, columns - 8)}`, done ? "muted" : "normal")
+      })
+    }
+    at(0, rows - 1, "Esc/q 返回", "muted")
+    return ops
   }
+
+  const shown = sortRows(filterRows(visibleRows(state.allRows, state.showDone), state.filterKey), state.sortMode)
 
   if (mode === "wide") {
     const { side, main, context, footer } = wideAreas(rect)

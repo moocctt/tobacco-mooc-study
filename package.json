@@ -13,6 +13,7 @@
     "build": "scriptc build src/main.ts -o out/tui",
     "test:web:build": "vite build",
     "test:e2e": "playwright test",
+    "test:shots": "mkdir -p assets/shots/tui && playwright test --config playwright.shots.config.ts",
     "test:coverage": "node --test --test-timeout=10000 --experimental-test-coverage --test-coverage-exclude=web/** --test-coverage-exclude=tests/** --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/*.test.ts"
   },
   "dependencies": {

@@ -44,6 +44,35 @@ body {
 }
 .skip-link:focus { left: 0; }
 
+html[data-shot="true"] body {
+  display: block;
+  block-size: auto;
+  overflow: visible;
+  background: transparent;
+}
+html[data-shot="true"] .screen {
+  display: inline-block;
+  block-size: auto;
+  min-block-size: 0;
+  overflow: visible;
+}
+html[data-shot="true"] .topbar,
+html[data-shot="true"] .keybar,
+html[data-shot="true"] .mobile-input,
+html[data-shot="true"] .skip-link { display: none !important; }
+html[data-shot="true"] .dom-screen {
+  position: relative;
+  display: block;
+  inline-size: max-content;
+  block-size: max-content;
+  padding: 8px;
+  background: #0b1020;
+  border: 1px solid #26324d;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
 .topbar {
   display: flex;
   align-items: center;

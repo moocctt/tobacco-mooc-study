@@ -8,6 +8,8 @@ import { renderAnsi, screenLines } from "../../src/app/ansi.ts"
 import { viewModel } from "../../src/app/viewModel.ts"
 import { createWebGateway } from "./gateway.ts"
 import { renderDom } from "./dom.ts"
+import { applyScenario, type WebScenario } from "./scenarios.ts"
+import { harnessQrAscii } from "./qrAscii.ts"
 
 const screen = document.querySelector<HTMLElement>("#screen")!
 const terminalHost = document.querySelector<HTMLElement>("#terminal")!
@@ -15,11 +17,16 @@ const domScreen = document.querySelector<HTMLElement>("#dom-screen")!
 const mobileInput = document.querySelector<HTMLInputElement>("#mobile-input")!
 const rendererLabel = document.querySelector<HTMLElement>("#renderer-label")!
 
-const forcedDom = new URLSearchParams(location.search).get("renderer") === "dom"
+const params = new URLSearchParams(location.search)
+const forcedDom = params.get("renderer") === "dom" || params.has("scenario")
+const scenario = params.get("scenario") as WebScenario | null
+const columns = Math.max(1, Number(params.get("cols")) || 40)
+const rows = Math.max(1, Number(params.get("rows")) || 20)
+const screenshotMode = params.has("scenario")
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
 const domRenderer = forcedDom || isIOS
 
-const controller = createController({ gateway: createWebGateway(), columns: 40, rows: 20 })
+const controller = createController({ gateway: createWebGateway(), columns, rows })
 let terminal: Terminal | undefined
 let fit: FitAddon | undefined
 
@@ -27,13 +34,13 @@ function rect() {
   return {
     x: 0,
     y: 0,
-    columns: terminal?.cols ?? 40,
-    rows: terminal?.rows ?? 20,
+    columns: terminal?.cols ?? columns,
+    rows: terminal?.rows ?? rows,
   }
 }
 
 function render(): void {
-  const ops = viewModel(controller.state, rect())
+  const ops = viewModel(controller.state, rect(), { qrAscii: harnessQrAscii })
   if (domRenderer) {
     renderDom(domScreen, ops, rect())
     return
@@ -125,6 +132,7 @@ function setupTerminal(): void {
 }
 
 await controller.ready
+if (scenario) applyScenario(controller.state, scenario)
 setupTerminal()
 setupKeys()
 controller.attach({ redraw: render, exit: () => {} })
@@ -133,6 +141,7 @@ vv?.addEventListener("resize", syncViewport)
 vv?.addEventListener("scroll", syncViewport)
 window.addEventListener("resize", syncViewport)
 syncViewport()
+if (screenshotMode) document.documentElement.dataset.shot = "true"
 
 let composing = false
 mobileInput.addEventListener("compositionstart", () => { composing = true })
@@ -166,7 +175,7 @@ declare global {
   }
 }
 window.__TUI__ = {
-  screen: () => screenLines(viewModel(controller.state, rect()), rect()),
+  screen: () => screenLines(viewModel(controller.state, rect(), { qrAscii: harnessQrAscii }), rect()),
   renderer: () => (domRenderer ? "dom" : "xterm"),
   press: dispatch,
 }

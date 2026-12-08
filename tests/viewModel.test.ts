@@ -42,6 +42,39 @@ test("viewModel masks secret input and reserves warn style", () => {
   assert.ok(ops.some((op) => op.text === "密码: ••••••" && op.style === "warn"))
 })
 
+test("viewModel shows QR image path in overlay", () => {
+  const current = state()
+  current.overlay = {
+    kind: "qr",
+    pngs: { app: new Uint8Array([1, 2, 3, 4]) },
+    paths: { app: "/tmp/mooc-qr-app.png" },
+    note: "已获取 app 二维码",
+    invert: false,
+    channel: "app",
+    cycle: 1,
+  }
+  current.logs = ["二维码图片 /tmp/mooc-qr-app.png"]
+  let ascii = ""
+  const ops = viewModel(current, rect, { qrAscii: () => { ascii = "█"; return ascii } })
+  assert.ok(ops.some((op) => op.text === "二维码图片 /tmp/mooc-qr-app.png" && op.style === "warn"))
+  assert.ok(ops.some((op) => op.text === "█"))
+})
+
+test("viewModel renders section overlays", () => {
+  const current = state()
+  current.overlay = { kind: "sections", stack: [] }
+  assert.ok(viewModel(current, rect).some((op) => op.text === "小节"))
+  assert.ok(viewModel(current, rect).some((op) => op.text === "Esc/q 返回"))
+
+  current.overlay = {
+    kind: "sections",
+    stack: [{ row: current.allRows[0], data: { sections: [{ sectionId: "s1" as never, resourceId: "b1" as never, name: "第一节", type: 6, finish: 0, rate: 0, studied: 0 }, { sectionId: "s2" as never, resourceId: "b1" as never, name: "第二节", type: 6, finish: 4, rate: 100, studied: 90 }], register: false, versionId: "v1" } }],
+  }
+  const ops = viewModel(current, rect)
+  assert.ok(ops.some((op) => op.text.includes("1. 第一节")))
+  assert.ok(ops.some((op) => op.text.includes("✓ 2. 第二节") && op.style === "muted"))
+})
+
 test("viewModel overlays confirm, logs, and exit states", () => {
   const current = state()
   current.overlay = { kind: "confirm", message: "确认完成全部？", intent: "study-all" }

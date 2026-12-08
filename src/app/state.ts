@@ -1,11 +1,16 @@
-import type { CourseId, HoursSnapshot, Mode, QrChannel, TaskRow } from "../backend/types.ts"
+import type { CourseId, HoursSnapshot, Mode, QrChannel, SectionRow, TaskRow } from "../backend/types.ts"
 import type { MenuItem } from "./menu.ts"
+
+export interface SectionStackEntry {
+  row: TaskRow
+  data: { sections: SectionRow[]; register: boolean; versionId: string }
+}
 
 export type Overlay =
   | { kind: "none" }
   | { kind: "menu" }
   | { kind: "confirm"; message: string; intent: "study-all" }
-  | { kind: "sections"; stack: unknown[] }
+  | { kind: "sections"; stack: SectionStackEntry[] }
   | { kind: "logs"; lines: string[] }
   | { kind: "qr"; pngs: Partial<Record<QrChannel, Uint8Array>>; paths: Partial<Record<QrChannel, string>>; note: string; invert: boolean; channel: QrChannel; cycle: number }
 

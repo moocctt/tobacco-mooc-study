@@ -48,6 +48,12 @@ export function visibleRows<T extends RowLike>(rows: T[], showDone: boolean): T[
   return rows.filter((row) => showDone || !row.state.startsWith("已完成"))
 }
 
+export function filterRows<T extends RowLike>(rows: T[], filterKey: string): T[] {
+  if (!filterKey || filterKey === "全部") return rows
+  if (filterKey === "今日") return rows.filter((row) => row.state === "学习中" || row.state === "未开始")
+  return rows.filter((row) => JSON.stringify(row).includes(filterKey))
+}
+
 export function sortRows<T extends RowLike>(rows: T[], mode: number): T[] {
   const out = [...rows]
   const done = (row: T) => isDoneState(row.state)

@@ -59,6 +59,11 @@ npm run test:coverage # line / branch / function 三项必须 100%
 npm run build         # scriptc 原生构建（可选）
 ```
 
+## 截图
+
+- [完整截图索引](assets/shots/README.md)：34 张固定尺寸 TUI 场景截图，覆盖布局、菜单、账号、扫码、学习、错误与退出。
+- 截图由测试夹具生成，使用模拟数据；运行 `npm run test:shots` 可重现。
+
 ## Web 测试夹具（非产品形态）
 
 产品只在终端运行。浏览器夹具复用 `src/app/` 的状态机、动作、键位和视图模型；Web 代码只负责模拟渲染与输入：

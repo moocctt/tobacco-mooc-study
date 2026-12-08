@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 无人值守学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.27
+// @version      0.0.28
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -17,7 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
-  var SCRIPT_VERSION = "0.0.27";   // 发版脚本同步更新（与 @version / 徽章一致）
+  var SCRIPT_VERSION = "0.0.28";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {
@@ -120,6 +120,139 @@
       };
     }
     return { getToken: () => token, tokenOrigin: () => tokenOrigin, setToken, clearToken, waitToken, tokenFromStorage, installHooks };
+  }
+
+  // src/login.js
+  var LOGIN_SBOX = new Uint8Array(256);
+  var LOGIN_RCON = [1, 2, 4, 8, 16, 32, 64, 128, 27, 54];
+  (function buildLoginSbox() {
+    const rotl = (x, n) => (x << n | x >>> 8 - n) & 255;
+    const mul = (a, b) => {
+      let p = 0;
+      for (let i = 0; i < 8; i++) {
+        if (b & 1) p ^= a;
+        const hi = a & 128;
+        a = a << 1 & 255;
+        if (hi) a ^= 27;
+        b >>= 1;
+      }
+      return p;
+    };
+    const inv = (a) => { let r = 1; for (let i = 0; i < 8; i++) { r = mul(r, r); if (i < 7) r = mul(r, a); } return r; };
+    for (let i = 0; i < 256; i++) {
+      const x = i === 0 ? 0 : inv(i);
+      LOGIN_SBOX[i] = x ^ rotl(x, 1) ^ rotl(x, 2) ^ rotl(x, 3) ^ rotl(x, 4) ^ 99;
+    }
+  })();
+  function loginMul2(a) { const hi = a & 128; const r = a << 1 & 255; return hi ? r ^ 27 : r; }
+  function loginExpandKey(key) {
+    const w = new Uint8Array(176);
+    w.set(key, 0);
+    for (let i = 16, r = 0; i < 176; i += 4) {
+      let t = [w[i - 4], w[i - 3], w[i - 2], w[i - 1]];
+      if (i % 16 === 0) t = [LOGIN_SBOX[t[1]] ^ LOGIN_RCON[r++], LOGIN_SBOX[t[2]], LOGIN_SBOX[t[3]], LOGIN_SBOX[t[0]]];
+      for (let j = 0; j < 4; j++) w[i + j] = w[i - 16 + j] ^ t[j];
+    }
+    return w;
+  }
+  function loginEncryptBlock(block, w) {
+    const s = Uint8Array.from(block);
+    for (let i = 0; i < 16; i++) s[i] ^= w[i];
+    for (let round = 1; round <= 10; round++) {
+      const t = new Uint8Array(16);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) t[c * 4 + r] = LOGIN_SBOX[s[(c + r) % 4 * 4 + r]];
+      s.set(t);
+      if (round !== 10) for (let c = 0; c < 4; c++) {
+        const a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+        s[c * 4] = loginMul2(a0) ^ (loginMul2(a1) ^ a1) ^ a2 ^ a3;
+        s[c * 4 + 1] = a0 ^ loginMul2(a1) ^ (loginMul2(a2) ^ a2) ^ a3;
+        s[c * 4 + 2] = a0 ^ a1 ^ loginMul2(a2) ^ (loginMul2(a3) ^ a3);
+        s[c * 4 + 3] = (loginMul2(a0) ^ a0) ^ a1 ^ a2 ^ loginMul2(a3);
+      }
+      for (let i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
+    }
+    return s;
+  }
+  var LOGIN_ROUND_KEYS = (() => {
+    const hex = "64386367386756616b45713941677570";
+    const key = new Uint8Array(16);
+    for (let i = 0; i < 16; i++) key[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return loginExpandKey(key);
+  })();
+  function loginEncField(value) {
+    if (value === null || value === void 0) return null;
+    const text = typeof value === "boolean" ? (value ? "true" : "false") : String(value);
+    if (text === "") return "";
+    const data = new TextEncoder().encode(text);
+    const pad = 16 - data.length % 16;
+    const padded = new Uint8Array(data.length + pad);
+    padded.set(data);
+    padded.fill(pad, data.length);
+    const out = new Uint8Array(padded.length);
+    for (let i = 0; i < padded.length; i += 16) out.set(loginEncryptBlock(padded.subarray(i, i + 16), LOGIN_ROUND_KEYS), i);
+    let binary = "";
+    for (const b of out) binary += String.fromCharCode(b);
+    return btoa(binary);
+  }
+  function loginMessage(data, status) {
+    const code = Number(data && data.errorCode);
+    if (code === 90105) return new Error("账号格式不正确：请使用平台登录手机号或工号");
+    if (code === 90101) return new Error("登录参数无效，请稍后重试");
+    if (code === 90908) return new Error("密码错误，请确认后重试");
+    if (code === 90906) return new Error("账号已被锁定，请联系单位管理员");
+    if (status === 422) return new Error("平台拒绝了本次登录请求，请稍后重试");
+    return new Error(`登录失败（HTTP ${status || 0}${code ? ` / ${code}` : ""}）`);
+  }
+  function createAppLogin({ fetchImpl = fetch, storage = localStorage, gm = null, hunter = null, log = () => {} } = {}) {
+    let busy = false;
+    const readFails = () => {
+      try { const v = gm && gm.getValue("loginFails", null); return v && typeof v === "object" ? v : { n: 0, until: 0 }; } catch { return { n: 0, until: 0 }; }
+    };
+    const writeFails = (v) => { try { if (gm) gm.setValue("loginFails", v); } catch {} };
+    async function login(username, password) {
+      const user = String(username || "").trim();
+      const pass = String(password || "");
+      if (!user || !pass) throw new Error("请输入账号和密码");
+      if (busy) throw new Error("登录进行中，请稍候");
+      const fails = readFails();
+      if (fails.until && Date.now() < fails.until) throw new Error(`登录失败次数过多，请 ${Math.ceil((fails.until - Date.now()) / 60000)} 分钟后再试`);
+      busy = true;
+      try {
+        const body = new URLSearchParams({
+          username: loginEncField(user), pword: loginEncField(pass), company_name: loginEncField("全行业"),
+          login_method: loginEncField("login-by-user"), client_id: loginEncField(999), displayDynamic: loginEncField(true),
+          terminal: loginEncField("Google Inc."), system: loginEncField("Linux armv8l"), captcha: ""
+        }).toString();
+        const res = await fetchImpl("https://mooc.ctt.cn/oauth/api/v1/app-login", {
+          method: "POST", body, credentials: "include",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json;charset=UTF-8", "X-Requested-With": "XMLHttpRequest" },
+          signal: AbortSignal.timeout(2e4),
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch {}
+        if (!data || !data.access_token) {
+          const next = { n: (fails.n || 0) + 1, until: 0 };
+          if (next.n >= 3) next.until = Date.now() + 10 * 60e3;
+          writeFails(next);
+          throw loginMessage(data, res.status);
+        }
+        writeFails({ n: 0, until: 0 });
+        const token = {
+          access_token: String(data.access_token),
+          token_type: String(data.token_type || "Bearer"),
+          expires_in: Number(data.expires_in || 2592000),
+          login_time: Date.now(),
+          token_source: "app-login",
+          user,
+        };
+        storage.setItem("token", JSON.stringify(token));
+        if (hunter) hunter.setToken(`${token.token_type}__${token.access_token}`, "manual");
+        log("账密登录成功，已写入本地登录态");
+        return token;
+      } finally { busy = false; }
+    }
+    return { login, get busy() { return busy; } };
   }
 
   // src/constants.js
@@ -761,6 +894,11 @@ ${P} .${prefix}-meta{margin-top:4px;font-size:12px;line-height:1.45;color:var(--
 ${P} #${prefix}-status{margin-top:8px;font-size:13px;line-height:1.5;color:var(--p-fg);overflow-wrap:anywhere}
 ${P} .${prefix}-sub{margin-top:4px;font-size:12px;line-height:1.5;color:var(--p-dim);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 ${P} .${prefix}-btnwrap{padding:12px 12px 10px}
+${P} .${prefix}-auth{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px 0;border-top:1px solid var(--p-line)}
+${P} .${prefix}-auth input{min-width:0;width:100%;height:36px;padding:0 9px;border:1px solid var(--p-line);border-radius:8px;background:var(--p-bg);color:var(--p-fg);font:12px/1 ${FONT_UI}}
+${P} .${prefix}-auth input:focus-visible{outline:2px solid var(--p-accent);outline-offset:1px}
+${P} .${prefix}-auth button{grid-column:1/-1;height:36px;border:0;border-radius:8px;background:var(--p-accent);color:var(--p-on-accent);font:600 12px/1 ${FONT_UI};cursor:pointer}
+${P} .${prefix}-auth button:disabled{background:var(--p-line);color:var(--p-dim);cursor:default}
 ${P} #${prefix}-start{position:relative;overflow:hidden;display:flex;width:100%;align-items:center;justify-content:center;height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--p-accent);color:var(--p-on-accent);font:600 13px/1 ${FONT_UI};cursor:pointer;transition:background-color .15s ease}
 ${P} #${prefix}-start:hover{background:var(--p-accent-hover)}
 ${P} #${prefix}-start:active{background:var(--p-accent-active)}
@@ -784,7 +922,7 @@ ${P} #${prefix}-log::-webkit-scrollbar{width:8px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb{background:rgba(110,100,90,.32);border-radius:4px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb:hover{background:rgba(110,100,90,.48)}
 ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
-${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);background:var(--p-header);color:var(--p-dim);font:11px/1.5 ${FONT_MONO}}
+${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);background:var(--p-header);color:var(--p-dim);font:11px/1.5 ${FONT_MONO};display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){${P} #${prefix}-start,${P} .${prefix}-fill,${P} .${prefix}-chev{transition:none}}
 `;
   }
@@ -796,13 +934,14 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     submittedWord = "已上报",
     hasToken = () => true,
     onLogin = () => {},
+    onCredentialLogin = async () => {},
     state: state2,
     lockOwner,
     currentBid: currentBid2,
     gm: gm2,
     onStart
   }) {
-    let box, logEl, statusEl, btnStart, btnWrap, progEl, courseEl, fillEl, trackEl, labelEl, stopEl, metaEl, subEl, headStatus, headPct;
+    let box, logEl, statusEl, btnStart, btnWrap, progEl, courseEl, fillEl, trackEl, labelEl, stopEl, metaEl, subEl, headStatus, headPct, authUser, authPass, btnCred;
     const pendingLogs = [];
     function appendLine(t, msg) {
       const line = document.createElement("div");
@@ -1037,6 +1176,12 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       if (head) head.setAttribute("aria-expanded", c ? "false" : "true");
       ui();
     }
+    function make(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== void 0 && text !== null) node.textContent = String(text);
+      return node;
+    }
     function mount() {
       if (box && (!document.contains || document.contains(box))) return;
       const buddy = document.querySelector(".um-head, .uf-head");
@@ -1045,27 +1190,68 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       box = document.createElement("div");
       box.id = `${prefix}-box`;
       box.style.cssText = `position:fixed;${posCss};right:12px;z-index:999999;width:min(360px, calc(100vw - 24px));max-width:calc(100vw - 24px);`;
-      box.innerHTML = `
-      <style>${panelCss(prefix)}</style>
-      <div class="${prefix}-head" role="button" tabindex="0" aria-expanded="true">
-        <span class="${prefix}-title">${title}</span>
-        <span class="${prefix}-headright"><span class="${prefix}-headstatus"></span><span class="${prefix}-headpct"></span><svg class="${prefix}-chev" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.75 4.5 6 7.75 9.25 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      </div>
-      <div class="${prefix}-body">
-        <div class="${prefix}-prog">
-          <div class="${prefix}-pwrap">
-            <div class="${prefix}-course"></div>
-            <div class="${prefix}-meta"></div>
-          </div>
-          <div id="${prefix}-status"></div>
-          <div class="${prefix}-sub"></div>
-        </div>
-        <div class="${prefix}-btnwrap">
-          <button id="${prefix}-start" type="button"><i class="${prefix}-track"></i><i class="${prefix}-fill"></i><span class="${prefix}-label"></span><span class="${prefix}-stoplabel"></span></button>
-        </div>
-        <div id="${prefix}-log"><div class="${prefix}-empty">点击开始后会显示学习记录</div></div>
-        <div class="${prefix}-foot">油猴脚本 v${SCRIPT_VERSION} · 非官方工具，风险自担</div>
-      </div>`;
+      const style = document.createElement("style");
+      style.textContent = panelCss(prefix);
+      box.appendChild(style);
+      const head = make("div", `${prefix}-head`);
+      head.setAttribute("role", "button");
+      head.tabIndex = 0;
+      head.setAttribute("aria-expanded", "true");
+      head.appendChild(make("span", `${prefix}-title`, title));
+      const headRight = make("span", `${prefix}-headright`);
+      headRight.appendChild(make("span", `${prefix}-headstatus`));
+      headRight.appendChild(make("span", `${prefix}-headpct`));
+      headRight.appendChild(make("span", `${prefix}-chev`, "▾"));
+      head.appendChild(headRight);
+      box.appendChild(head);
+      const body = make("div", `${prefix}-body`);
+      const prog = make("div", `${prefix}-prog`);
+      const pwrap = make("div", `${prefix}-pwrap`);
+      pwrap.appendChild(make("div", `${prefix}-course`));
+      pwrap.appendChild(make("div", `${prefix}-meta`));
+      prog.appendChild(pwrap);
+      const statusEl0 = make("div");
+      statusEl0.id = `${prefix}-status`;
+      prog.appendChild(statusEl0);
+      prog.appendChild(make("div", `${prefix}-sub`));
+      body.appendChild(prog);
+      const btnWrap0 = make("div", `${prefix}-btnwrap`);
+      const btnStart0 = make("button");
+      btnStart0.id = `${prefix}-start`;
+      btnStart0.type = "button";
+      btnStart0.appendChild(make("i", `${prefix}-track`));
+      btnStart0.appendChild(make("i", `${prefix}-fill`));
+      btnStart0.appendChild(make("span", `${prefix}-label`));
+      btnStart0.appendChild(make("span", `${prefix}-stoplabel`));
+      btnWrap0.appendChild(btnStart0);
+      body.appendChild(btnWrap0);
+      const auth = make("div", `${prefix}-auth`);
+      const loginUser0 = make("input");
+      loginUser0.id = `${prefix}-user`;
+      loginUser0.type = "text";
+      loginUser0.setAttribute("autocomplete", "username");
+      loginUser0.setAttribute("placeholder", "登录手机号/工号");
+      loginUser0.setAttribute("aria-label", "登录账号");
+      const loginPass0 = make("input");
+      loginPass0.id = `${prefix}-pass`;
+      loginPass0.type = "password";
+      loginPass0.setAttribute("autocomplete", "current-password");
+      loginPass0.setAttribute("placeholder", "密码");
+      loginPass0.setAttribute("aria-label", "密码");
+      const btnCred0 = make("button", "", "账密登录");
+      btnCred0.id = `${prefix}-cred`;
+      btnCred0.type = "button";
+      auth.append(loginUser0, loginPass0, btnCred0);
+      body.appendChild(auth);
+      const log0 = make("div");
+      log0.id = `${prefix}-log`;
+      log0.appendChild(make("div", `${prefix}-empty`, "点击开始后会显示学习记录"));
+      body.appendChild(log0);
+      const foot = make("div", `${prefix}-foot`);
+      foot.appendChild(make("span", "", `油猴脚本 v${SCRIPT_VERSION}`));
+      foot.appendChild(make("span", "", "\u975E\u5B98\u65B9\u5DE5\u5177 \u00B7 \u98CE\u9669\u81EA\u62C5\uFF0C\u8BF7\u52FF\u7528\u4E8E\u8003\u8BD5/\u95EE\u5377"));
+      body.appendChild(foot);
+      box.appendChild(body);
       const root = document.documentElement || document.body;
       if (!root) return;
       root.appendChild(box);
@@ -1081,6 +1267,9 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       statusEl = box.querySelector(`#${prefix}-status`);
       btnStart = box.querySelector(`#${prefix}-start`);
       btnWrap = box.querySelector(`.${prefix}-btnwrap`);
+      authUser = box.querySelector(`#${prefix}-user`);
+      authPass = box.querySelector(`#${prefix}-pass`);
+      btnCred = box.querySelector(`#${prefix}-cred`);
       progEl = box.querySelector(`.${prefix}-pwrap`);
       courseEl = box.querySelector(`.${prefix}-course`);
       fillEl = box.querySelector(`.${prefix}-fill`);
@@ -1094,7 +1283,8 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       if (pendingLogs.length) {
         for (const [t, msg] of pendingLogs.splice(0)) appendLine(t, msg);
       }
-      const head = box.querySelector(`.${prefix}-head`);
+      // \u4E3B\u52A8\u98CE\u9669\u63D0\u9192\uFF1A\u5F00\u533A\u5373\u53EF\u89C1\uFF0C\u4E0D\u7B49\u5230\u70B9\u5F00\u59CB
+      log("\u26A0 \u98CE\u9669\u63D0\u793A\uFF1A\u672C\u811A\u672C\u4E3A\u975E\u5B98\u65B9\u5DE5\u5177\uFF0C\u5B66\u65F6\u8BB0\u5F55\u5C5E\u5355\u4F4D\u5C5E\u804C\u57F9\u8BAD\u8BB0\u5F55\uFF1B\u8BF7\u5148\u786E\u8BA4\u5355\u4F4D\u89C4\u5B9A\uFF0C\u98CE\u9669\u81EA\u62C5\u3002\u8003\u8BD5/\u95EE\u5377\u7B49\u771F\u5B9E\u4F5C\u7B54\u7C7B\u4E00\u5F8B\u8DF3\u8FC7\u3002");
       makeDraggable(head, box, () => setCollapsed(!state2.collapsed));
       head.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
@@ -1108,6 +1298,14 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
           return;
         }
         onStart();
+      };
+      btnCred.onclick = (e) => {
+        e.stopPropagation();
+        if (!authUser || !authPass) return;
+        const user = authUser.value.trim();
+        const pass = authPass.value;
+        authPass.value = "";
+        onCredentialLogin(user, pass);
       };
       setCollapsed(!!gm2.getValue("collapsed", false));
       ui();
@@ -1516,6 +1714,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     return false;
   }
   var engine;
+  var appLogin = null;
   var panel = createPanel({
     prefix: "um",
     title: "自动学习助手",
@@ -1524,6 +1723,17 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     submittedWord: "已播放",
     hasToken: () => !!hunter.getToken(),
     onLogin: () => { location.hash = "#/login"; },
+    onCredentialLogin: async (user, pass) => {
+      if (!appLogin) return;
+      if (state.running) { panel.log("请先停止当前任务后再登录"); return; }
+      try {
+        await appLogin.login(user, pass);
+        panel.ui();
+        await verifyStoredLogin();
+      } catch (e) {
+        panel.log(`✗ ${e && e.message || e}`);
+      }
+    },
     state,
     lockOwner: lock.lockOwner,
     currentBid,
@@ -1561,6 +1771,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     }
   });
   engine = createEngine({ api, state, config, log: panel.log, ui: panel.ui, lock, currentBid, playSection, playDoc, settleWith });
+  appLogin = createAppLogin({ fetchImpl: (u, i) => fetch(u, i), storage: localStorage, gm, hunter, log: (m) => panel.log(m) });
   setInterval(() => {
     if (state.running) guard.hold(INSTANCE);
   }, 15e3);

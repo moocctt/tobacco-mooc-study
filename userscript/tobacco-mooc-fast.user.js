@@ -243,8 +243,7 @@
           token_type: String(data.token_type || "Bearer"),
           expires_in: Number(data.expires_in || 2592000),
           login_time: Date.now(),
-          token_source: "app-login",
-          user,
+          token_source: "app-login"
         };
         storage.setItem("token", JSON.stringify(token));
         if (hunter) hunter.setToken(`${token.token_type}__${token.access_token}`, "manual");
@@ -1383,13 +1382,19 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
         }
         onStart();
       };
-      btnCred.onclick = (e) => {
+      btnCred.onclick = async (e) => {
         e.stopPropagation();
-        if (!authUser || !authPass) return;
+        if (!authUser || !authPass || btnCred.disabled) return;
         const user = authUser.value.trim();
         const pass = authPass.value;
         authPass.value = "";
-        onCredentialLogin(user, pass);
+        btnCred.disabled = true;
+        try {
+          await onCredentialLogin(user, pass);
+        } finally {
+          btnCred.disabled = false;
+          ui();
+        }
       };
       setCollapsed(!!gm2.getValue("collapsed", false));
       ui();
@@ -1615,6 +1620,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
         await verifyStoredLogin();
       } catch (e) {
         panel.log(`✗ ${e && e.message || e}`);
+        panel.ui();
       }
     },
     state,

@@ -89,6 +89,9 @@ async function testScript(kind, file) {
   check(`${kind}: 固定字段按协议加密`, sent.username === nodeEncrypt(fixtureUser) && sent.pword === nodeEncrypt(fixturePass) && sent.company_name === nodeEncrypt("全行业") && sent.login_method === nodeEncrypt("login-by-user") && sent.client_id === nodeEncrypt(999) && sent.displayDynamic === nodeEncrypt(true) && sent.terminal === nodeEncrypt("Google Inc.") && sent.system === nodeEncrypt("Linux armv8l"));
   check(`${kind}: token 写入 localStorage`, JSON.parse(storage.get("token") || "{}").access_token === "fixture-token");
   check(`${kind}: token 元数据完整`, token && token.token_source === "app-login" && token.token_type === "Bearer" && token.expires_in === 2592000 && Number.isFinite(token.login_time));
+  const storedToken = JSON.parse(storage.get("token") || "{}");
+  check(`${kind}: token 不含账号字段`, Object.keys(storedToken).sort().join(",") === "access_token,expires_in,login_time,token_source,token_type", JSON.stringify(Object.keys(storedToken)));
+  check(`${kind}: 登录按钮禁用并同步 UI`, src.includes('btnCred.disabled = true;') && src.includes('btnCred.disabled = false;') && src.includes('await onCredentialLogin(user, pass);') && src.includes('panel.ui();\n      }\n    },\n    state,'));
   check(`${kind}: hunter 注入 Bearer__token`, hunterCalls.length === 1 && hunterCalls[0][0] === "Bearer__fixture-token" && hunterCalls[0][1] === "manual");
   check(`${kind}: 日志不泄露密码`, logLines.every((line) => !line.includes(fixturePass)) && !String(storage.get("token")).includes(fixturePass));
 

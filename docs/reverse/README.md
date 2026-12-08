@@ -17,9 +17,11 @@
 |---|---|
 | [unpack.md](unpack.md) | APK 解包步骤、产物结构、关键 JS 文件索引 |
 | [analysis.md](analysis.md) | 协议全貌：登录、拦截器、学习上报、心跳 WS、反作弊校验 |
+| [credential-and-completion-findings.md](credential-and-completion-findings.md) | 账密换票 `90105` 根因、课程层结算与班级详情路由修复、MuMu/REA 状态 |
 
 ## 阅读顺序
 
 1. 先看 `unpack.md` 复现解包，拿到前端源码；
 2. 再按 `analysis.md` 逐条对照源码验证协议细节；
-3. 最后回主分支看对应实现（`mooc_api_login.py` / `mooc_ws.py` / `mooc_auto_study.py`）。
+3. 看 `credential-and-completion-findings.md` 对照真实排障与油猴脚本修复；
+4. 最后回主分支看对应实现（`mooc_api_login.py` / `mooc_ws.py` / `mooc_auto_study.py`）。

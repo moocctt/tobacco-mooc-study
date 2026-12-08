@@ -1,0 +1,50 @@
+Name:	nagesecuri.main
+Umask:	0077
+State:	T (stopped)
+Tgid:	13103
+Ngid:	0
+Pid:	13103
+PPid:	1001
+TracerPid:	0
+Uid:	10305	10305	10305	10305
+Gid:	10305	10305	10305	10305
+FDSize:	512
+Groups:	1079 3003 9997 20305 50305 99909997 
+VmPeak:	58348504 kB
+VmSize:	34140328 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	  741668 kB
+VmRSS:	  740544 kB
+RssAnon:	  165184 kB
+RssFile:	  344120 kB
+RssShmem:	  231240 kB
+VmData:	 2275872 kB
+VmStk:	    8192 kB
+VmExe:	      16 kB
+VmLib:	  333724 kB
+VmPTE:	    6560 kB
+VmSwap:	    4152 kB
+CoreDumping:	0
+THP_enabled:	0
+Threads:	86
+SigQ:	0/43106
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000080001204
+SigIgn:	0000000000001001
+SigCgt:	0000006e400084f8
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	0000000000000000
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	2
+Speculation_Store_Bypass:	thread vulnerable
+Cpus_allowed:	07
+Cpus_allowed_list:	0-2
+Mems_allowed:	1
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	941
+nonvoluntary_ctxt_switches:	573

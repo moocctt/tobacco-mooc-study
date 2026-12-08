@@ -1,0 +1,6 @@
+package cn.com.infosec.asn1;
+
+/* JADX INFO: loaded from: /Users/user/tobacco-re/dump/fixed/dump_7a2bcbb000_9718144.dex */
+public interface ASN1SetParser extends DEREncodable {
+    DEREncodable readObject();
+}

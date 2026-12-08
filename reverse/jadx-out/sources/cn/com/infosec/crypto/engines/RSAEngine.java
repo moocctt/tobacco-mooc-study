@@ -1,0 +1,32 @@
+package cn.com.infosec.crypto.engines;
+
+import cn.com.infosec.crypto.AsymmetricBlockCipher;
+import cn.com.infosec.crypto.CipherParameters;
+
+/* JADX INFO: loaded from: /Users/user/tobacco-re/dump/fixed/dump_7a2bcbb000_9718144.dex */
+public class RSAEngine implements AsymmetricBlockCipher {
+    private RSACoreEngine core;
+
+    /* JADX WARN: Invalid debug info offset */
+    @Override // cn.com.infosec.crypto.AsymmetricBlockCipher
+    public int getInputBlockSize() {
+        return 0;
+    }
+
+    /* JADX WARN: Invalid debug info offset */
+    @Override // cn.com.infosec.crypto.AsymmetricBlockCipher
+    public int getOutputBlockSize() {
+        return 0;
+    }
+
+    /* JADX WARN: Invalid debug info offset */
+    @Override // cn.com.infosec.crypto.AsymmetricBlockCipher
+    public void init(boolean z, CipherParameters cipherParameters) {
+    }
+
+    /* JADX WARN: Invalid debug info offset */
+    @Override // cn.com.infosec.crypto.AsymmetricBlockCipher
+    public byte[] processBlock(byte[] bArr, int i, int i2) {
+        return null;
+    }
+}

@@ -1,6 +1,7 @@
 import type { CourseId, HoursSnapshot, StudyGateway, TaskRow } from "../../src/backend/types.ts"
 
 export function createWebGateway(): StudyGateway {
+  // Test harness only: never import from src/main.ts or expose credentials in the browser.
   const hours = { hourSelf: 10, requireCourseHour: 50, hourTrain: 5, requireClassHour: 90 } as HoursSnapshot
   const rows = [
     { bid: "b1", type: "课程", required: "必修", state: "学习中", finish: 1 as const, expired: false, runnable: true, name: "必修-学习中", regTs: 1, pushTs: 4, url: "" },

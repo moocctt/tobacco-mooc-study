@@ -58,8 +58,8 @@ jobs:
         run: npm run test:coverage
       - name: 原生构建
         run: npm run build
-      - name: Web 构建
-        run: npm run build:web
+      - name: Web 测试夹具构建
+        run: npm run test:web:build
 
   web-e2e-tests:
     if: github.ref_name == 'tui'

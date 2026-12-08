@@ -10,7 +10,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run dev:web -- --host 127.0.0.1 --port 4181 --strictPort",
+    command: "npm run test:web:dev -- --host 127.0.0.1 --port 4181 --strictPort",
     url: "http://127.0.0.1:4181",
     reuseExistingServer: false,
     timeout: 120_000,

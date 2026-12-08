@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 无人值守学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.28
+// @version      0.0.29
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -17,7 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
-  var SCRIPT_VERSION = "0.0.28";   // 发版脚本同步更新（与 @version / 徽章一致）
+  var SCRIPT_VERSION = "0.0.29";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {
@@ -122,138 +122,6 @@
     return { getToken: () => token, tokenOrigin: () => tokenOrigin, setToken, clearToken, waitToken, tokenFromStorage, installHooks };
   }
 
-  // src/login.js
-  var LOGIN_SBOX = new Uint8Array(256);
-  var LOGIN_RCON = [1, 2, 4, 8, 16, 32, 64, 128, 27, 54];
-  (function buildLoginSbox() {
-    const rotl = (x, n) => (x << n | x >>> 8 - n) & 255;
-    const mul = (a, b) => {
-      let p = 0;
-      for (let i = 0; i < 8; i++) {
-        if (b & 1) p ^= a;
-        const hi = a & 128;
-        a = a << 1 & 255;
-        if (hi) a ^= 27;
-        b >>= 1;
-      }
-      return p;
-    };
-    const inv = (a) => { let r = 1; for (let i = 0; i < 8; i++) { r = mul(r, r); if (i < 7) r = mul(r, a); } return r; };
-    for (let i = 0; i < 256; i++) {
-      const x = i === 0 ? 0 : inv(i);
-      LOGIN_SBOX[i] = x ^ rotl(x, 1) ^ rotl(x, 2) ^ rotl(x, 3) ^ rotl(x, 4) ^ 99;
-    }
-  })();
-  function loginMul2(a) { const hi = a & 128; const r = a << 1 & 255; return hi ? r ^ 27 : r; }
-  function loginExpandKey(key) {
-    const w = new Uint8Array(176);
-    w.set(key, 0);
-    for (let i = 16, r = 0; i < 176; i += 4) {
-      let t = [w[i - 4], w[i - 3], w[i - 2], w[i - 1]];
-      if (i % 16 === 0) t = [LOGIN_SBOX[t[1]] ^ LOGIN_RCON[r++], LOGIN_SBOX[t[2]], LOGIN_SBOX[t[3]], LOGIN_SBOX[t[0]]];
-      for (let j = 0; j < 4; j++) w[i + j] = w[i - 16 + j] ^ t[j];
-    }
-    return w;
-  }
-  function loginEncryptBlock(block, w) {
-    const s = Uint8Array.from(block);
-    for (let i = 0; i < 16; i++) s[i] ^= w[i];
-    for (let round = 1; round <= 10; round++) {
-      const t = new Uint8Array(16);
-      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) t[c * 4 + r] = LOGIN_SBOX[s[(c + r) % 4 * 4 + r]];
-      s.set(t);
-      if (round !== 10) for (let c = 0; c < 4; c++) {
-        const a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
-        s[c * 4] = loginMul2(a0) ^ (loginMul2(a1) ^ a1) ^ a2 ^ a3;
-        s[c * 4 + 1] = a0 ^ loginMul2(a1) ^ (loginMul2(a2) ^ a2) ^ a3;
-        s[c * 4 + 2] = a0 ^ a1 ^ loginMul2(a2) ^ (loginMul2(a3) ^ a3);
-        s[c * 4 + 3] = (loginMul2(a0) ^ a0) ^ a1 ^ a2 ^ loginMul2(a3);
-      }
-      for (let i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
-    }
-    return s;
-  }
-  var LOGIN_ROUND_KEYS = (() => {
-    const hex = "64386367386756616b45713941677570";
-    const key = new Uint8Array(16);
-    for (let i = 0; i < 16; i++) key[i] = parseInt(hex.substr(i * 2, 2), 16);
-    return loginExpandKey(key);
-  })();
-  function loginEncField(value) {
-    if (value === null || value === void 0) return null;
-    const text = typeof value === "boolean" ? (value ? "true" : "false") : String(value);
-    if (text === "") return "";
-    const data = new TextEncoder().encode(text);
-    const pad = 16 - data.length % 16;
-    const padded = new Uint8Array(data.length + pad);
-    padded.set(data);
-    padded.fill(pad, data.length);
-    const out = new Uint8Array(padded.length);
-    for (let i = 0; i < padded.length; i += 16) out.set(loginEncryptBlock(padded.subarray(i, i + 16), LOGIN_ROUND_KEYS), i);
-    let binary = "";
-    for (const b of out) binary += String.fromCharCode(b);
-    return btoa(binary);
-  }
-  function loginMessage(data, status) {
-    const code = Number(data && data.errorCode);
-    if (code === 90105) return new Error("账号格式不正确：请使用平台登录手机号或工号");
-    if (code === 90101) return new Error("登录参数无效，请稍后重试");
-    if (code === 90908) return new Error("密码错误，请确认后重试");
-    if (code === 90906) return new Error("账号已被锁定，请联系单位管理员");
-    if (status === 422) return new Error("平台拒绝了本次登录请求，请稍后重试");
-    return new Error(`登录失败（HTTP ${status || 0}${code ? ` / ${code}` : ""}）`);
-  }
-  function createAppLogin({ fetchImpl = fetch, storage = localStorage, gm = null, hunter = null, log = () => {} } = {}) {
-    let busy = false;
-    const readFails = () => {
-      try { const v = gm && gm.getValue("loginFails", null); return v && typeof v === "object" ? v : { n: 0, until: 0 }; } catch { return { n: 0, until: 0 }; }
-    };
-    const writeFails = (v) => { try { if (gm) gm.setValue("loginFails", v); } catch {} };
-    async function login(username, password) {
-      const user = String(username || "").trim();
-      const pass = String(password || "");
-      if (!user || !pass) throw new Error("请输入账号和密码");
-      if (busy) throw new Error("登录进行中，请稍候");
-      const fails = readFails();
-      if (fails.until && Date.now() < fails.until) throw new Error(`登录失败次数过多，请 ${Math.ceil((fails.until - Date.now()) / 60000)} 分钟后再试`);
-      busy = true;
-      try {
-        const body = new URLSearchParams({
-          username: loginEncField(user), pword: loginEncField(pass), company_name: loginEncField("全行业"),
-          login_method: loginEncField("login-by-user"), client_id: loginEncField(999), displayDynamic: loginEncField(true),
-          terminal: loginEncField("Google Inc."), system: loginEncField("Linux armv8l"), captcha: ""
-        }).toString();
-        const res = await fetchImpl("https://mooc.ctt.cn/oauth/api/v1/app-login", {
-          method: "POST", body, credentials: "include",
-          headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json;charset=UTF-8", "X-Requested-With": "XMLHttpRequest" },
-          signal: AbortSignal.timeout(2e4),
-        });
-        const text = await res.text();
-        let data = null;
-        try { data = JSON.parse(text); } catch {}
-        if (!data || !data.access_token) {
-          const next = { n: (fails.n || 0) + 1, until: 0 };
-          if (next.n >= 3) next.until = Date.now() + 10 * 60e3;
-          writeFails(next);
-          throw loginMessage(data, res.status);
-        }
-        writeFails({ n: 0, until: 0 });
-        const token = {
-          access_token: String(data.access_token),
-          token_type: String(data.token_type || "Bearer"),
-          expires_in: Number(data.expires_in || 2592000),
-          login_time: Date.now(),
-          token_source: "app-login"
-        };
-        storage.setItem("token", JSON.stringify(token));
-        if (hunter) hunter.setToken(`${token.token_type}__${token.access_token}`, "manual");
-        log("账密登录成功，已写入本地登录态");
-        return token;
-      } finally { busy = false; }
-    }
-    return { login, get busy() { return busy; } };
-  }
-
   // src/constants.js
   var ORIGIN = "https://mooc.ctt.cn";
   var API = {
@@ -265,6 +133,7 @@
     CHAPTERS: "/api/v1/course-study/subject/chapter-progress",
     REGISTER: "/api/v1/course-study/course-front/register",
     SECTION_PROGRESS: "/api/v1/course-study/course-front/course-section-progress",
+    COURSE_INFO: "/api/v1/course-study/course-front/course-info-progress",
     INFO: "/api/v1/course-study/course-front/info",
     REGISTER_STUDY: "/api/v1/course-study/course-front/registerStudy",
     CLASS_COURSES: "/api/v1/training/student/class-course/activity-list",
@@ -521,6 +390,62 @@
     async function progressUpdate(courseId) {
       await api2.req("POST", API.PROGRESS_UPD, { data: { encrypt: "false", courseId } });
     }
+    async function syncSections(courseId, secs) {
+      const ids = (secs || []).map((s) => s.rid).filter(Boolean).map(String).join(",");
+      if (!ids) return false;
+      try {
+        const [code] = await api2.req("POST", API.SECTION_PROGRESS, { data: { courseId, resourceIds: ids } });
+        return code === 200;
+      } catch (e) {
+        if (e && e.auth) throw e;
+        log("[\u540C\u6B65] \u5C0F\u8282\u8FDB\u5EA6\u540C\u6B65\u5931\u8D25: " + (e && e.message || e));
+        return false;
+      }
+    }
+    async function courseFinish(courseId) {
+      if (!courseId) return null;
+      try {
+        const [code, rows] = await api2.req("GET", API.COURSE_INFO, { params: { ids: courseId } });
+        if (code !== 200 || !Array.isArray(rows) || !rows.length) return null;
+        return Number(rows[0].finishStatus) || 0;
+      } catch (e) {
+        if (e && e.auth) throw e;
+        return null;
+      }
+    }
+    async function repairNestedRegression(courseId) {
+      let fresh = null;
+      try { fresh = await sections(courseId, state2.versionId, state2.isRegister); } catch { return 0; }
+      const bad = (fresh || []).filter((s) => s.type === NESTED && !DONE.has(s.finish) && s.rid);
+      for (const sec of bad) {
+        log("[\u590D\u6838] \u5173\u8054\u8BFE\u7A0B\u7236\u5C0F\u8282\u56DE\u9000\uFF0C\u91CD\u65B0\u7ED3\u7B97");
+        await settleNested(courseId, sec.rid, sec.id);
+      }
+      return bad.length;
+    }
+    async function waitCourseFinish(courseId, secs, timeoutMs, intervalMs) {
+      const limit = Math.max(0, Number(timeoutMs) || 0);
+      const gap = Math.max(100, Number(intervalMs) || 1000);
+      const t0 = Date.now();
+      let streak = 0, finish = null, sawDone = false;
+      for (;;) {
+        if (state2.stopFlag) return { ok: false, stopped: true, finish };
+        finish = await courseFinish(courseId);
+        if (DONE.has(finish)) { streak += 1; sawDone = true; }
+        else {
+          streak = 0;
+          if (sawDone) {
+            log("[\u590D\u6838] \u8BFE\u7A0B\u5B8C\u6210\u6001\u56DE\u9000\uFF0C\u91CD\u65B0\u540C\u6B65\u5C0F\u8282\u8FDB\u5EA6");
+            await syncSections(courseId, secs);
+            await progressUpdate(courseId);
+            sawDone = false;
+          }
+        }
+        if (streak >= 2) return { ok: true, finish, waited: Date.now() - t0 };
+        if (Date.now() - t0 >= limit) return { ok: false, finish, timedOut: true, waited: Date.now() - t0 };
+        await sleep(gap);
+      }
+    }
     async function settleNested(parentId, childId, sectionId, tries = 4) {
       await api2.req("POST", API.SECTION_PROGRESS, { data: { courseId: parentId, resourceIds: childId } });
       for (let i = 0; i < tries; i++) {
@@ -554,11 +479,12 @@
         const parentCourse = state2.course;
         const parentVid = state2.versionId, parentReg = state2.isRegister;
         log(`\u21B3 \u5173\u8054\u8BFE\u7A0B ${sec.rid}`);
-        const [done, total2] = await runCourse(sec.rid, depth + 1);
+        const [done, total2, childConfirmed] = await runCourse(sec.rid, depth + 1);
         state2.course = parentCourse;
         state2.versionId = parentVid;
         state2.isRegister = parentReg;
         if (done < total2) return [false, `\u5B50\u8BFE\u7A0B\u672A\u5B8C\u6210 ${done}/${total2}`];
+        if (childConfirmed === false) return [false, "\u5B50\u8BFE\u7A0B\u5C0F\u8282\u5DF2\u5B8C\u6210, \u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B"];
         const settled = settleWith2 ? await settleWith2(courseId, sec.rid, sec.id) : await settleNested(courseId, sec.rid, sec.id);
         return [settled, settled ? "\u5B50\u8BFE\u7A0B\u5B8C\u6210, \u7236\u8BB0\u5F55\u5DF2\u7ED3\u7B97" : "\u5B50\u8BFE\u7A0B\u5B8C\u6210, \u7236\u8BB0\u5F55\u7ED3\u7B97\u672A\u786E\u8BA4(\u7A0D\u540E\u590D\u6838)"];
       }
@@ -697,7 +623,26 @@
           log(`   \u2717 ${e.message}`);
         }
       }
-      return [ok, todo.length - skipped];
+      const total = todo.length - skipped;
+      const allDone = ok === total && !state2.stopFlag;
+      let confirmed = true;
+      if (allDone && secs.length) {
+        const rawWait = typeof config2.waitFinishMs === "function" ? config2.waitFinishMs() : config2.waitFinishMs;
+        const waitMs = Math.max(0, Number(rawWait) || 0);
+        const rawGap = typeof config2.waitFinishIntervalMs === "function" ? config2.waitFinishIntervalMs() : config2.waitFinishIntervalMs;
+        if (waitMs > 0) {
+          confirmed = false;
+          await repairNestedRegression(courseId);
+          await syncSections(courseId, secs);
+          await progressUpdate(courseId);
+          const w = await waitCourseFinish(courseId, secs, waitMs, rawGap);
+          confirmed = !!w.ok;
+          if (w.ok) log("[\u590D\u6838] \u5E73\u53F0\u5DF2\u5B8C\u6210\u6C47\u603B\uFF08\u8BFE\u7A0B\u5C0F\u8282\u4E0E\u8BFE\u7A0B\u5C42\u5747\u5DF2\u786E\u8BA4\uFF09");
+          else if (w.stopped) log("[\u590D\u6838] \u5DF2\u505C\u6B62\u7B49\u5F85\u5E73\u53F0\u6C47\u603B");
+          else log(`[\u590D\u6838] \u5E73\u53F0\u5C1A\u672A\u6C47\u603B\uFF08\u5DF2\u7B49 ${Math.round((w.waited || 0) / 1000)}s\uFF09\uFF1B\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BF7\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60`);
+        }
+      }
+      return [ok, total, confirmed];
     }
     async function runAll() {
       const owner = lock2 ? lock2.lockOwner() : "";
@@ -711,7 +656,7 @@
       // 平台按端单会话（enableUnique=1）：手动点课学习会另起会话，把脚本令牌顶下线（401 风暴）
       log("⚠ 运行中别在其它标签页或 App 学同一门课：平台只认一个登录端，会把脚本顶下线。");
       ui();
-      let failCount = 0, quotaHit = false;
+      let failCount = 0, quotaHit = false, pendingCount = 0;
       const bid = currentBid2();
       const mode = bid ? "course" : "tasks";
       state2.prog = { secDone: 0, secTotal: 0, curFrac: 0, coursesDone: 0, coursesTotal: bid ? 1 : 0, sectionSec: 0, sectionTotalSec: 0, nestedDone: 0, nestedTotal: 0, etaMs: null };
@@ -720,11 +665,15 @@
         if (bid) {
           log(`\u5F53\u524D\u4E3A\u8BFE\u7A0B/\u4E13\u9898\u9875 \u2192 ${config2.coursePageLabel}`);
           try {
-            const [ok, total] = await runCourse(bid);
+            const [ok, total, confirmed] = await runCourse(bid);
             if (state2.stopFlag) log(`■ 已停止：完成 ${ok}/${total}`);
             else if (ok < total) {
               failCount += 1;
               log(`⚠ 有 ${total - ok} 项未完成（${ok}/${total}）`);
+            }
+            else if (confirmed === false) {
+              pendingCount += 1;
+              log("\u23F3 \u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60");
             }
           } catch (e) {
             if (e instanceof QuotaExhausted) quotaHit = true;
@@ -763,10 +712,14 @@
               break;
             }
             try {
-              const [ok, total] = await runCourse(t.businessId);
+              const [ok, total, confirmed] = await runCourse(t.businessId);
               if (ok < total) {
                 failCount += 1;
                 log(`⚠ ${String(t.name || "").slice(0, 20)}：完成 ${ok}/${total}`);
+              }
+              else if (confirmed === false) {
+                pendingCount += 1;
+                log(`\u23F3 ${String(t.name || "").slice(0, 20)}\uFF1A\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B`);
               }
             } catch (e) {
               if (e instanceof QuotaExhausted) {
@@ -791,14 +744,15 @@
           }
         }
         if (quotaHit) log("⚠ 今日 24 学时已到上限，已停止；明天再试");
+        else if (pendingCount) log(`\u23F3 ${pendingCount} \u95E8\u8BFE\u7A0B\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u5E73\u53F0\u5C1A\u672A\u6C47\u603B\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60`);
         else if (!state2.stopFlag) {
           if (mode === "course") log(failCount ? `\u26A0 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u5904)` : "\u2705 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5");
           else log(failCount ? `\u26A0 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u95E8)` : "\u2705 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5");
         }
-        return { quotaHit, ok: !quotaHit && !state2.stopFlag && failCount === 0, authFailed: false };
+        return { quotaHit, pending: pendingCount > 0, ok: !quotaHit && !state2.stopFlag && failCount === 0 && pendingCount === 0, authFailed: false };
       } catch (e) {
         log(`\u2717 ${e.message}`);
-        return { quotaHit, ok: false, authFailed: !!(e && e.auth) };
+        return { quotaHit, pending: false, ok: false, authFailed: !!(e && e.auth) };
       } finally {
         state2.running = false;
         state2.failed = failCount;
@@ -893,11 +847,6 @@ ${P} .${prefix}-meta{margin-top:4px;font-size:12px;line-height:1.45;color:var(--
 ${P} #${prefix}-status{margin-top:8px;font-size:13px;line-height:1.5;color:var(--p-fg);overflow-wrap:anywhere}
 ${P} .${prefix}-sub{margin-top:4px;font-size:12px;line-height:1.5;color:var(--p-dim);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 ${P} .${prefix}-btnwrap{padding:12px 12px 10px}
-${P} .${prefix}-auth{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px 0;border-top:1px solid var(--p-line)}
-${P} .${prefix}-auth input{min-width:0;width:100%;height:36px;padding:0 9px;border:1px solid var(--p-line);border-radius:8px;background:var(--p-bg);color:var(--p-fg);font:12px/1 ${FONT_UI}}
-${P} .${prefix}-auth input:focus-visible{outline:2px solid var(--p-accent);outline-offset:1px}
-${P} .${prefix}-auth button{grid-column:1/-1;height:36px;border:0;border-radius:8px;background:var(--p-accent);color:var(--p-on-accent);font:600 12px/1 ${FONT_UI};cursor:pointer}
-${P} .${prefix}-auth button:disabled{background:var(--p-line);color:var(--p-dim);cursor:default}
 ${P} #${prefix}-start{position:relative;overflow:hidden;display:flex;width:100%;align-items:center;justify-content:center;height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--p-accent);color:var(--p-on-accent);font:600 13px/1 ${FONT_UI};cursor:pointer;transition:background-color .15s ease}
 ${P} #${prefix}-start:hover{background:var(--p-accent-hover)}
 ${P} #${prefix}-start:active{background:var(--p-accent-active)}
@@ -921,7 +870,7 @@ ${P} #${prefix}-log::-webkit-scrollbar{width:8px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb{background:rgba(110,100,90,.32);border-radius:4px}
 ${P} #${prefix}-log::-webkit-scrollbar-thumb:hover{background:rgba(110,100,90,.48)}
 ${P} #${prefix}-log::-webkit-scrollbar-track{background:transparent}
-${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);background:var(--p-header);color:var(--p-dim);font:11px/1.5 ${FONT_MONO};display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);background:var(--p-header);color:var(--p-dim);font:11px/1.5 ${FONT_MONO}}
 @media (prefers-reduced-motion:reduce){${P} #${prefix}-start,${P} .${prefix}-fill,${P} .${prefix}-chev{transition:none}}
 `;
   }
@@ -933,14 +882,13 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     submittedWord = "已上报",
     hasToken = () => true,
     onLogin = () => {},
-    onCredentialLogin = async () => {},
     state: state2,
     lockOwner,
     currentBid: currentBid2,
     gm: gm2,
     onStart
   }) {
-    let box, logEl, statusEl, btnStart, btnWrap, progEl, courseEl, fillEl, trackEl, labelEl, stopEl, metaEl, subEl, headStatus, headPct, authUser, authPass, btnCred;
+    let box, logEl, statusEl, btnStart, btnWrap, progEl, courseEl, fillEl, trackEl, labelEl, stopEl, metaEl, subEl, headStatus, headPct;
     const pendingLogs = [];
     function appendLine(t, msg) {
       const line = document.createElement("div");
@@ -1224,24 +1172,6 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       btnStart0.appendChild(make("span", `${prefix}-stoplabel`));
       btnWrap0.appendChild(btnStart0);
       body.appendChild(btnWrap0);
-      const auth = make("div", `${prefix}-auth`);
-      const loginUser0 = make("input");
-      loginUser0.id = `${prefix}-user`;
-      loginUser0.type = "text";
-      loginUser0.setAttribute("autocomplete", "username");
-      loginUser0.setAttribute("placeholder", "登录手机号/工号");
-      loginUser0.setAttribute("aria-label", "登录账号");
-      const loginPass0 = make("input");
-      loginPass0.id = `${prefix}-pass`;
-      loginPass0.type = "password";
-      loginPass0.setAttribute("autocomplete", "current-password");
-      loginPass0.setAttribute("placeholder", "密码");
-      loginPass0.setAttribute("aria-label", "密码");
-      const btnCred0 = make("button", "", "账密登录");
-      btnCred0.id = `${prefix}-cred`;
-      btnCred0.type = "button";
-      auth.append(loginUser0, loginPass0, btnCred0);
-      body.appendChild(auth);
       const log0 = make("div");
       log0.id = `${prefix}-log`;
       log0.appendChild(make("div", `${prefix}-empty`, "点击开始后会显示学习记录"));
@@ -1266,9 +1196,6 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       statusEl = box.querySelector(`#${prefix}-status`);
       btnStart = box.querySelector(`#${prefix}-start`);
       btnWrap = box.querySelector(`.${prefix}-btnwrap`);
-      authUser = box.querySelector(`#${prefix}-user`);
-      authPass = box.querySelector(`#${prefix}-pass`);
-      btnCred = box.querySelector(`#${prefix}-cred`);
       progEl = box.querySelector(`.${prefix}-pwrap`);
       courseEl = box.querySelector(`.${prefix}-course`);
       fillEl = box.querySelector(`.${prefix}-fill`);
@@ -1297,20 +1224,6 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
           return;
         }
         onStart();
-      };
-      btnCred.onclick = async (e) => {
-        e.stopPropagation();
-        if (!authUser || !authPass || btnCred.disabled) return;
-        const user = authUser.value.trim();
-        const pass = authPass.value;
-        authPass.value = "";
-        btnCred.disabled = true;
-        try {
-          await onCredentialLogin(user, pass);
-        } finally {
-          btnCred.disabled = false;
-          ui();
-        }
       };
       setCollapsed(!!gm2.getValue("collapsed", false));
       ui();
@@ -1544,6 +1457,8 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     // 轮间真实等待: 上报秒数 == 真实流逝秒数, 平台风控看不出
     roundsSlack: 10,
     taskGapMs: () => 3e3 + Math.trunc(Math.random() * 3e3),
+    waitFinishMs: () => Math.max(0, Number(gm.getValue("finishWaitMs", localStorage.getItem("MOOC_US_FINISH_WAIT_MS"))) || 12e5),
+    waitFinishIntervalMs: () => Math.max(1e3, Number(gm.getValue("finishWaitIntervalMs", localStorage.getItem("MOOC_US_FINISH_WAIT_INTERVAL_MS"))) || 1e4),
     coursePageLabel: "开始学习本课程/专题"
   };
   var TAB = (() => { try { const k = "__MOOC_US_TAB__"; let v = sessionStorage.getItem(k); if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem(k, v); } return v; } catch { return Math.random().toString(36).slice(2, 10); } })();
@@ -1719,7 +1634,6 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     return false;
   }
   var engine;
-  var appLogin = null;
   var panel = createPanel({
     prefix: "um",
     title: "自动学习助手",
@@ -1728,18 +1642,6 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     submittedWord: "已播放",
     hasToken: () => !!hunter.getToken(),
     onLogin: () => { location.hash = "#/login"; },
-    onCredentialLogin: async (user, pass) => {
-      if (!appLogin) return;
-      if (state.running) { panel.log("请先停止当前任务后再登录"); return; }
-      try {
-        await appLogin.login(user, pass);
-        panel.ui();
-        await verifyStoredLogin();
-      } catch (e) {
-        panel.log(`✗ ${e && e.message || e}`);
-        panel.ui();
-      }
-    },
     state,
     lockOwner: lock.lockOwner,
     currentBid,
@@ -1777,7 +1679,6 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     }
   });
   engine = createEngine({ api, state, config, log: panel.log, ui: panel.ui, lock, currentBid, playSection, playDoc, settleWith });
-  appLogin = createAppLogin({ fetchImpl: (u, i) => fetch(u, i), storage: localStorage, gm, hunter, log: (m) => panel.log(m) });
   setInterval(() => {
     if (state.running) guard.hold(INSTANCE);
   }, 15e3);

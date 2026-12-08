@@ -58,19 +58,16 @@
 
 无人值守不代报，到顶后表现为平台不再记账，脚本会等到超时后落一条「平台未记录完成」。
 
-### 令牌：两种来源，统一成 `Bearer__`
+### 令牌：只借用页面登录态
 
-脚本不再只依赖页面登录态；面板底部现在提供「账密登录」表单：填写账号、密码后点登录，脚本走 APP `app-login` 渠道换取令牌，**无需 APP 验证码，也不尝试破解网页验证码**。这是方便本人账号在浏览器里使用 API 的入口，不是网页 SPA 登录态。详细协议与安全边界见 [docs/app-login-injection.md](./docs/app-login-injection.md)。
+脚本不自己造登录态，也不调用任何登录接口，两条路拿 `Authorization`：
 
-无论令牌来自哪里，都会统一成 `Bearer__<token>`：
-
-1. 账密登录成功后把 `{access_token, token_type, expires_in, login_time, token_source}` 写入 `localStorage.token`，并同步更新内存 hunter 的授权头；密码只存在于本次调用的内存局部变量，提交后立即清空输入框，不写 `localStorage`/`GM_setValue`。
-2. 也可读 `localStorage.token` 拼成 `Bearer__<access_token>`（注意是双下划线，单空格会 401）；
-3. 挂钩 `XMLHttpRequest.prototype.setRequestHeader` 和 `window.fetch`，从页面自己发出的请求里截 `Bearer` 头。
+1. 读 `localStorage.token` 拼成 `Bearer__<access_token>`（注意是双下划线，单空格会 401）；
+2. 挂钩 `XMLHttpRequest.prototype.setRequestHeader` 和 `window.fetch`，从页面自己发出的请求里截 `Bearer` 头。
    页面自己请求里捕获的令牌比 localStorage 新，不会被旧值降级。
 
 **捕获令牌 ≠ 可用登录态。** 占位令牌（`null`/`placeholder`/`Bearer` 这类）在采集层就被拒收；
-启动时还会拿已有令牌实际拉一次学习任务接口验证，能拉到才提示「登录态可用」。账密登录连续 3 次失败会进入 10 分钟冷却，遇到 `90105`/锁定提示应停止重试。
+启动时还会拿已有令牌实际拉一次学习任务接口验证，能拉到才提示「登录态可用」。
 
 **失效自愈。** 遇到 `401` 或 `errorCode ∈ {90901, 90902}`，先回读 localStorage 看有没有新令牌并重试一次；
 没有就停下报「登录态已失效」，刷新页面重新登录后再点开始。

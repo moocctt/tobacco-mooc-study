@@ -10,7 +10,7 @@ const has = (s) => src.includes(s);
 const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
-check("版本升级到 0.0.28", has("// @version      0.0.28"));
+check("版本升级到 0.0.29", has("// @version      0.0.29"));
 check("标题栏包含状态节点", has('make("span", `${prefix}-headstatus`)'));
 check("状态节点默认隐藏", has(".${prefix}-headstatus{display:none"));
 check("折叠时显示状态节点", has('[data-collapsed="1"] .${prefix}-headstatus{display:block}'));

@@ -51,10 +51,10 @@ test("review fix: runCourse iterates sections and reports section ids", async ()
       return new Response(JSON.stringify({ remainingTime }), { status: 200 })
     },
     token: () => "t",
-    sections: async () => [
+    sections: async () => ({ library: false, sections: [
       { sectionId: "s1", type: 6, finish: 2 },
       { sectionId: "s2", type: 6, finish: 0 },
-    ],
+    ] }),
   } as any, "c1")
   assert.equal(result.ok, true)
   assert.ok(seen.some((u) => u.includes("start-progress/s2")))
@@ -177,7 +177,7 @@ test("review fix: runCourse section without explicit type", async () => {
   const result = await runCourse({
     fetchImpl: async () => new Response(JSON.stringify({ id: "log-1", remainingTime: 0 }), { status: 200 }),
     token: () => "t",
-    sections: async () => [{ sectionId: "s1" }],
+    sections: async () => ({ library: false, sections: [{ sectionId: "s1" }] }),
   } as any, "c1")
   assert.equal(result.ok, true)
 })

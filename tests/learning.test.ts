@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { runCourse, runTodo, runHours, QuotaExhausted } from "../src/backend/learning.ts"
+import { decryptField } from "../src/backend/crypto.ts"
 
 function deps(script: Array<Record<string, any>>, dryRun = false) {
   const posts: string[] = []
@@ -68,4 +69,33 @@ test("runTodo stops on quota and runHours selects target", async () => {
   await assert.rejects(() => runTodo(d, ["c1"]), QuotaExhausted)
   const selected = await runHours(d, "5", [{ bid: "a", hours: 3 }, { bid: "b", hours: 4 }])
   assert.deepEqual(selected.map((r) => r.bid), ["a", "b"])
+})
+
+test("library course uses clientType=0 and AES-encrypted report", async () => {
+  const seen: Array<{ url: string; body?: string }> = []
+  const d = {
+    fetchImpl: async (url: string, init?: RequestInit) => {
+      seen.push({ url, body: init?.body as string | undefined })
+      if (url.includes("start-progress")) {
+        const remainingTime = seen.filter((s) => s.url.includes("start-progress")).length === 1 ? 10 : 0
+        return new Response(JSON.stringify({ id: "log-1", remainingTime }), { status: 200 })
+      }
+      return new Response(JSON.stringify({}), { status: 200 })
+    },
+    token: () => "tok",
+    log: () => {},
+    now: () => 1000000,
+    sections: async () => ({ library: true, sections: [{ sectionId: "s1", type: 6 }] }),
+  } as any
+  const result = await runCourse(d, "c1")
+  assert.equal(result.submitted, 10)
+  const start = seen.find((s) => s.url.includes("start-progress"))
+  assert.ok(start?.url.includes("clientType=0"))
+  const video = seen.find((s) => s.url.includes("video-progress"))
+  assert.ok(video?.body, "video-progress 应有 body")
+  assert.ok(!video!.body!.includes("encrypt=false"), "课程库上报不应有 encrypt=false")
+  const params = new URLSearchParams(video!.body!)
+  assert.equal(decryptField(params.get("logId")!), "log-1")
+  assert.equal(decryptField(params.get("organizationId")!), "1")
+  assert.equal(decryptField(params.get("studyTime")!), "10")
 })

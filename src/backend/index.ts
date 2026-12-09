@@ -27,7 +27,7 @@ function learningDeps(deps: GatewayDeps, http: { fetchImpl: typeof fetch; token:
     log: () => {},
     dryRun: opts?.dryRun ?? false,
     now: deps.now,
-    sections: (courseId) => fetchSections(http, courseId).then((r) => r.sections),
+    sections: (courseId) => fetchSections(http, courseId).then((r) => ({ library: r.library, sections: r.sections })),
   }
 }
 

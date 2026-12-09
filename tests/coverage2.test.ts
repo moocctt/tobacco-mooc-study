@@ -177,7 +177,7 @@ test("coverage2: learning defaults", async () => {
 test("coverage2: read response fallbacks", async () => {
   const d = { fetchImpl: async () => new Response(JSON.stringify({}), { status: 200 }), token: () => "t" } as any
   assert.equal((await fetchLogs(d, 2, 7)).length, 0)
-  assert.deepEqual(await fetchSections(d, "c"), { sections: [], register: false, versionId: "" })
+  assert.deepEqual(await fetchSections(d, "c"), { sections: [], register: false, versionId: "", library: true })
   assert.equal((await fetchAllViewItems(d)).length, 0)
 })
 

@@ -57,7 +57,7 @@ export interface QrLoginResult { user: string; kind: QrChannel; token?: string; 
 export interface StudyGateway {
   hoursSelf(): Promise<HoursSnapshot>
   allViewItems(): Promise<TaskRow[]>
-  sections(courseId: CourseId): Promise<{ sections: SectionRow[]; register: boolean; versionId: string }>
+  sections(courseId: CourseId): Promise<{ sections: SectionRow[]; register: boolean; versionId: string; library: boolean }>
   runCourse(courseId: CourseId, opts?: RunOptions): Promise<RunResult>
   runTodo(opts?: RunOptions): Promise<RunSummary>
   runHours(target: string, opts?: RunOptions): Promise<Array<{ bid: string }>>

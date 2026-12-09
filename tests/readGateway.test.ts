@@ -50,7 +50,18 @@ test("fetchSections registers then reads chapters", async () => {
     "/api/v1/course-study/course-front/register": { versionId: "v1", register: true },
     "/api/v1/course-study/subject/chapter-progress?courseId=c1&versionId=v1&isRegister=true": [{ courseChapterSections: [] }],
   }), "c1")
-  assert.deepEqual(data, { sections: [], register: true, versionId: "v1" })
+  assert.deepEqual(data, { sections: [], register: true, versionId: "v1", library: false })
+})
+
+test("fetchSections falls back to library course on empty register", async () => {
+  const data = await fetchSections(depsFor({
+    "/api/v1/course-study/course-front/register": {},
+    "/api/v1/course-study/course-front/registerStudy": {},
+    "/api/v1/course-study/course-front/info/c1?source=1&type=1": { courseChapters: [{ courseChapterSections: [{ id: "s1", attachmentId: "r1", name: "小节", fileType: "mp4" }] }] },
+  }), "c1")
+  assert.equal(data.library, true)
+  assert.equal(data.sections.length, 1)
+  assert.deepEqual(data.sections[0], { sectionId: "s1", resourceId: "r1", name: "小节", type: 6, finish: 0, rate: 0, studied: 0 })
 })
 
 test("fetchLogs reads course logs", async () => {

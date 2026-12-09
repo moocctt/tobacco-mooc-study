@@ -339,7 +339,7 @@ def _dpapi(protect: bool, data: bytes) -> bytes:
         ctypes.windll.kernel32.LocalFree(blob_out.pbData)  # type: ignore[attr-defined]
 
 
-def _protect(secret: str) -> tuple[str, bytes]:
+def _protect(secret: str, allow_plain: bool = False) -> tuple[str, bytes]:
     if sys.platform == "win32":
         try:
             return "dpapi", _dpapi(True, secret.encode("utf-8"))
@@ -351,7 +351,13 @@ def _protect(secret: str) -> tuple[str, bytes]:
         keyring.set_password("tobacco-mooc-study", "password", secret)
         return "keyring", b""
     except Exception:
-        return "plain", secret.encode("utf-8")
+        # 明文回退必须显式 opt-in：README 承诺「加密」，静默明文会误导用户（审计 P1）
+        if allow_plain:
+            return "plain", secret.encode("utf-8")
+        raise RuntimeError(
+            "当前系统无可用加密后端（DPAPI/keyring）；"
+            "如确需明文存储，请显式传 --allow-plaintext（不推荐）。"
+        )
 
 
 def _unprotect(enc: str, secret_b64: str) -> str:
@@ -467,7 +473,7 @@ def cmd_cred(args: argparse.Namespace) -> int:
     if not password:
         print("缺少密码：请用 --password 传入，或通过标准输入提供。", file=sys.stderr)
         return 2
-    enc, blob = _protect(password)
+    enc, blob = _protect(password, allow_plain=bool(getattr(args, "allow_plaintext", False)))
     obj = {
         "version": 1,
         "username": args.username,
@@ -987,7 +993,10 @@ def load_link_token() -> tuple[str, str | None]:
     exp = obj.get("expires_at")
     if exp:
         try:
-            if datetime.fromisoformat(exp) <= datetime.now():
+            exp_dt = datetime.fromisoformat(exp)
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=CN_TZ)
+            if exp_dt <= cn_now():
                 return "", exp
         except ValueError:
             pass
@@ -1419,6 +1428,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--username")
     c.add_argument("--password", help="不传则从标准输入读取，避免写入命令历史")
     c.add_argument("--reveal", action="store_true", help="输出明文密码（仅在填表时使用）")
+    c.add_argument("--allow-plaintext", action="store_true", help="无系统加密后端时允许明文存储（不推荐，需显式开启）")
     c.add_argument("--json", action="store_true")
     c.set_defaults(func=cmd_cred)
 

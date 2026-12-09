@@ -74,7 +74,9 @@ URL_TEMPLATES = {
 # --------------------------------------------------------------------------- #
 def save_session(token: str, expires_in: int = 14400, source: str = "unknown") -> dict:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    enc, blob = _protect(token)
+    # 会话保存属于已授权的登录流程，且下方对 plain 有显式 stderr 告警；
+    # 用户面向的 `tobacco.py cred set` 仍默认拒绝明文（审计 P1）。
+    enc, blob = _protect(token, allow_plain=True)
     if enc == "plain":                    # 无 DPAPI/keyring：违背「加密会话」承诺，必须让用户看见
         print(f"[会话] ⚠️ 本机没有可用的加密后端（DPAPI/keyring），"
               f"会话将以明文 base64 保存到 {SESSION_FILE}", file=sys.stderr)
@@ -203,7 +205,8 @@ def read_saved_credentials() -> tuple[str, str]:
 
 def save_credentials(username: str, password: str) -> str:
     """保存账号密码（DPAPI 加密，仅当前用户可解）。返回实际使用的加密方式。"""
-    enc, blob = _protect(password)
+    # 同上：dual-login 自动流程；明文沿用既有 0600 权限保护，用户面向入口仍默认拒绝。
+    enc, blob = _protect(password, allow_plain=True)
     save_json(CRED_FILE, {"version": 1, "username": username, "enc": enc,
                           "secret": base64.b64encode(blob).decode("ascii"),
                           "saved_at": now_iso()})

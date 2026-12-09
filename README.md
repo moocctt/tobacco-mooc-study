@@ -47,19 +47,19 @@
 
 | 路径 | 内容 |
 |---|---|
-| [REPORT.md](REPORT.md) | 完整逆向报告（脱壳 + 登录换票 + 接口 + Dex2C 机制） |
-| [LOGIN_INJECT.md](LOGIN_INJECT.md) | 登录换票浏览器注入（save_cookie 存储 + 90902 单端冲突） |
-| [FLOW.md](FLOW.md) | Mermaid 流程图（架构 / 登录 / 学习 / 接口 / IMS / 脱壳） |
-| [REDTEAM.md](REDTEAM.md) | 红队攻击面分析 |
-| [0DAY.md](0DAY.md) | 0day 深度分析（AES-ECB 确定性协议漏洞） |
-| [SURFACE_0DAY.md](SURFACE_0DAY.md) | 三维度 0day（权限面 / 漏洞面 / 数据面） |
-| [ACCOUNT_ENUM.md](ACCOUNT_ENUM.md) | 枚举验证 + 账号体系漏洞 |
-| [AUDIT_STATUS.md](AUDIT_STATUS.md) | 漏洞类型审计状态 |
-| [CNVD_REPORT.md](CNVD_REPORT.md) | CNVD 漏洞报告（getMemberInfo 未授权访问） |
-| [CNVD_POC.md](CNVD_POC.md) | CNVD PoC（真实环境实测证据） |
-| [INTERFACE_AUTH.md](INTERFACE_AUTH.md) | 接口业务逻辑与鉴权梳理 |
-| [STUDY_LIMITS.md](STUDY_LIMITS.md) | 刷课限制与突破方法 |
-| [FAST_IMPROVE.md](FAST_IMPROVE.md) | 快刷脚本改进分析 |
+| [REPORT.md](reverse/REPORT.md) | 完整逆向报告（脱壳 + 登录换票 + 接口 + Dex2C 机制） |
+| [LOGIN_INJECT.md](reverse/LOGIN_INJECT.md) | 登录换票浏览器注入（save_cookie 存储 + 90902 单端冲突） |
+| [FLOW.md](reverse/FLOW.md) | Mermaid 流程图（架构 / 登录 / 学习 / 接口 / IMS / 脱壳） |
+| [REDTEAM.md](reverse/REDTEAM.md) | 红队攻击面分析 |
+| [0DAY.md](reverse/0DAY.md) | 0day 深度分析（AES-ECB 确定性协议漏洞） |
+| [SURFACE_0DAY.md](reverse/SURFACE_0DAY.md) | 三维度 0day（权限面 / 漏洞面 / 数据面） |
+| [ACCOUNT_ENUM.md](reverse/ACCOUNT_ENUM.md) | 枚举验证 + 账号体系漏洞 |
+| [AUDIT_STATUS.md](reverse/AUDIT_STATUS.md) | 漏洞类型审计状态 |
+| [CNVD_REPORT.md](reverse/CNVD_REPORT.md) | CNVD 漏洞报告（getMemberInfo 未授权访问） |
+| [CNVD_POC.md](reverse/CNVD_POC.md) | CNVD PoC（真实环境实测证据） |
+| [INTERFACE_AUTH.md](reverse/INTERFACE_AUTH.md) | 接口业务逻辑与鉴权梳理 |
+| [STUDY_LIMITS.md](reverse/STUDY_LIMITS.md) | 刷课限制与突破方法 |
+| [FAST_IMPROVE.md](reverse/FAST_IMPROVE.md) | 快刷脚本改进分析 |
 | [docs/reverse/analysis.md](docs/reverse/analysis.md) | H5 协议全貌（登录加密、学习上报、反作弊校验） |
 
 ### 关键代码速查
@@ -82,7 +82,7 @@
 
 ## 阅读顺序
 
-1. 看 [REPORT.md](REPORT.md) 了解脱壳与整体架构；
-2. 按 [FLOW.md](FLOW.md) 的 Mermaid 图对照协议流程；
-3. 看 [CNVD_REPORT.md](CNVD_REPORT.md) 了解可提交的漏洞；
+1. 看 [REPORT.md](reverse/REPORT.md) 了解脱壳与整体架构；
+2. 按 [FLOW.md](reverse/FLOW.md) 的 Mermaid 图对照协议流程；
+3. 看 [CNVD_REPORT.md](reverse/CNVD_REPORT.md) 了解可提交的漏洞；
 4. 回 [`main` 分支](../../tree/main)看对应工具实现。

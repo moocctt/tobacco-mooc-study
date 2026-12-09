@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import csv
 import hashlib
 import json
@@ -1018,6 +1019,24 @@ def login_link(url: str, token: str) -> str:
             f"&state={quote(route, safe='')}")
 
 
+def redact_login_tokens(plan: dict) -> dict:
+    """把计划里 login_url 的 access_token 打码，避免凭据进 stdout/日志/管道。
+
+    plan 本身不变（--out 写文件时仍写完整链接并收窄权限），只返回一份打码副本
+    供 --json 的 stdout 使用；需要完整链接由显式 --print-token 开启。
+    """
+    safe = copy.deepcopy(plan)
+    pattern = re.compile(r"(access_token=)[^&]+")
+    for day in safe.get("days_plan", []):
+        for item in day.get("items", []):
+            if "login_url" in item:
+                item["login_url"] = pattern.sub(r"\1<redacted>", item["login_url"])
+    for item in safe.get("overflow", []):
+        if "login_url" in item:
+            item["login_url"] = pattern.sub(r"\1<redacted>", item["login_url"])
+    return safe
+
+
 def render_plan_md(plan: dict, weekday: bool = True, token: str = "",
                    token_expires: str | None = None) -> str:
     names = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -1316,7 +1335,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
             plan["warnings"].append(msg)
 
     if args.json:
-        print(json.dumps(plan, ensure_ascii=False, indent=2))
+        # stdout 可能被重定向到日志/管道/CI：默认打码 token，只有显式 --print-token 才原样输出
+        emit = plan if getattr(args, "print_token", False) else redact_login_tokens(plan)
+        print(json.dumps(emit, ensure_ascii=False, indent=2))
     else:
         out_path = Path(args.out) if args.out else None
         as_html = bool(getattr(args, "html", False)) or bool(
@@ -1446,6 +1467,8 @@ def build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--out", help="写入文件（.md 或配合 --json 写 JSON）")
     pl.add_argument("--login-links", action="store_true",
                     help="任务标题做成带 access_token 的直达链接（点开免登录；文件含凭据，勿分享）")
+    pl.add_argument("--print-token", action="store_true",
+                    help="--json 输出中保留完整 access_token（默认打码；stdout 可能进日志/管道）")
     pl.add_argument("--html", action="store_true",
                     help="输出 HTML（可直接双击打开、链接可点）；--out 以 .html 结尾时自动启用")
     pl.add_argument("--json", action="store_true")

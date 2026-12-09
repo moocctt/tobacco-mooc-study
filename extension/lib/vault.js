@@ -1,3 +1,5 @@
+import { open as openSyncField, seal as sealSyncField } from "./syncCrypto.js";
+
 const PREFIX = "mooc.vault.";
 const CRED = "creds";
 const TOKENS = "tokens";
@@ -61,12 +63,27 @@ async function syncEnabled() {
     return false;
   }
 }
+// 云端副本整 map 加密：每个密码单独 AES-GCM 封装，兼容旧明文条目
+async function sealCredMap(creds) {
+  const out = {};
+  for (const [k, v] of Object.entries(creds || {})) out[k] = await sealSyncField(v);
+  return out;
+}
+async function openCredMap(blob) {
+  const out = {};
+  for (const [k, v] of Object.entries(blob || {})) {
+    if (typeof v !== "string") continue;
+    const plain = await openSyncField(v);
+    if (plain) out[k] = plain;
+  }
+  return out;
+}
 async function setSyncEnabled(on) {
   const s = syncArea();
   if (!s) throw new Error("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u6D4F\u89C8\u5668\u540C\u6B65");
   if (on) {
     await s.set({ [PREFIX + SYNC_FLAG]: true });
-    await s.set({ [PREFIX + CRED]: await allCreds() });
+    await s.set({ [PREFIX + CRED]: await sealCredMap(await allCreds()) });
   } else {
     await s.remove(PREFIX + CRED);
     await s.remove(PREFIX + SYNC_FLAG);
@@ -78,7 +95,7 @@ async function pullSyncCreds() {
   if (!s) return 0;
   try {
     const got = await s.get(PREFIX + CRED);
-    const cloud = got && got[PREFIX + CRED];
+    const cloud = await openCredMap(got && got[PREFIX + CRED]);
     if (!cloud || typeof cloud !== "object") return 0;
     const merged = { ...await allCreds(), ...cloud };
     await set(CRED, merged);
@@ -93,14 +110,14 @@ async function putCred(accountKey, password) {
   m[accountKey] = password;
   await set(CRED, m);
   const s = syncArea();
-  if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: m });
+  if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: await sealCredMap(m) });
 }
 async function dropCred(accountKey) {
   const m = await allCreds();
   delete m[accountKey];
   await set(CRED, m);
   const s = syncArea();
-  if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: m });
+  if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: await sealCredMap(m) });
 }
 async function clearVault() {
   await remove(CRED);

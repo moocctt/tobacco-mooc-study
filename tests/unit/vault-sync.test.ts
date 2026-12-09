@@ -21,6 +21,7 @@ globalThis.chrome = { storage: { local, sync } };
 const P = 'mooc.vault.';
 const { allCreds, clearVault, dropCred, putCred, pullSyncCreds, setSyncEnabled, syncEnabled, syncSupported } =
   await import('../../extension/lib/vault.js');
+const { seal, open } = await import('../../extension/lib/syncCrypto.js');
 
 beforeEach(async () => { local._m.clear(); sync._m.clear(); });
 
@@ -33,13 +34,17 @@ test('开启同步: 推送已有密码 + 写入开关', async () => {
   assert.equal(sync._m.has(P + 'creds'), false);
   await setSyncEnabled(true);
   assert.equal(await syncEnabled(), true);
-  assert.deepEqual(sync._m.get(P + 'creds'), { u1: 'pw1' });
+  const cloud = sync._m.get(P + 'creds');
+  assert.equal(cloud.u1.startsWith('v1.'), true);          // 云端不再是明文
+  assert.equal(JSON.stringify(cloud).includes('pw1'), false);
+  assert.equal(await open(cloud.u1), 'pw1');               // 可解密还原
 });
 
 test('putCred/dropCred 在同步开启时镜像到云端', async () => {
   await setSyncEnabled(true);
   await putCred('u2', 'pw2');
-  assert.deepEqual(sync._m.get(P + 'creds'), { u2: 'pw2' });
+  assert.equal(await open(sync._m.get(P + 'creds').u2), 'pw2');
+  assert.equal(JSON.stringify(sync._m.get(P + 'creds')).includes('pw2'), false);
   await dropCred('u2');
   assert.deepEqual(sync._m.get(P + 'creds'), {});
 });
@@ -47,10 +52,17 @@ test('putCred/dropCred 在同步开启时镜像到云端', async () => {
 test('pullSyncCreds: 云端密码合并进本机（云端覆盖同名键）', async () => {
   await putCred('local-only', 'a');
   await setSyncEnabled(true);
-  sync._m.set(P + 'creds', { remote: 'b', 'local-only': 'remote-wins' });
+  sync._m.set(P + 'creds', { remote: await seal('b'), 'local-only': await seal('remote-wins') });
   const n = await pullSyncCreds();
   assert.equal(n, 2);
   assert.deepEqual(await allCreds(), { 'local-only': 'remote-wins', remote: 'b' });
+});
+
+test('pullSyncCreds: 旧版明文云端副本平滑读回（升级兼容）', async () => {
+  await setSyncEnabled(true);
+  sync._m.set(P + 'creds', { legacy: 'plain-pw' });   // 旧版本写入的明文
+  assert.equal(await pullSyncCreds(), 1);
+  assert.deepEqual(await allCreds(), { legacy: 'plain-pw' });
 });
 
 test('关闭同步: 云端密码与开关一并删除, 本机保留', async () => {

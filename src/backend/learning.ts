@@ -18,20 +18,20 @@ function say(deps: LearningDeps, line: string): void {
   if (deps.log) deps.log(line)
 }
 
-async function startRound(deps: LearningDeps, sectionId: string, step: number): Promise<number> {
+async function startRound(deps: LearningDeps, sectionId: string, step: number): Promise<{ logId: string | null; remaining: number }> {
   const now = deps.now ? deps.now() : Date.now()
   const createTime = now - (step + 60) * 1000
   const res = await apiFetch(deps, `/api/v1/course-study/course-front/start-progress/${encodeURIComponent(sectionId)}?clientType=1&createTime=${createTime}`)
-  const body = await res.json() as { remainingTime?: number | string }
-  return Number(body.remainingTime ?? 0)
+  const body = await res.json() as { id?: string; remainingTime?: number | string }
+  return { logId: body.id ? String(body.id) : null, remaining: Number(body.remainingTime ?? 0) }
 }
 
-async function report(deps: LearningDeps, courseId: string, sectionId: string, step: number, final: boolean, type: number): Promise<void> {
+async function report(deps: LearningDeps, courseId: string, sectionId: string, logId: string, step: number, final: boolean, type: number): Promise<void> {
   if (deps.dryRun) return
   const path = type === 5 || type === 6 ? "video-progress" : "doc-progress"
   const data = type === 5 || type === 6
-    ? new URLSearchParams({ encrypt: "false", studyTime: String(step), lessonLocation: String(step), resourceTotalTime: String(step), flush: final ? "true" : "false" })
-    : new URLSearchParams({ encrypt: "false", lessonLocation: "999" })
+    ? new URLSearchParams({ encrypt: "false", logId, studyTime: String(step), lessonLocation: String(step), resourceTotalTime: String(step), flush: final ? "true" : "false" })
+    : new URLSearchParams({ encrypt: "false", logId, lessonLocation: "999" })
   await apiFetch(deps, `/api/v1/course-study/course-front/${path}`, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: data.toString(),
@@ -48,8 +48,8 @@ async function runSection(deps: LearningDeps, courseId: string, sectionId: strin
   let previous = Number.POSITIVE_INFINITY
   let stagnant = 0
   for (;;) {
-    const remaining = await startRound(deps, sectionId, MAX_STEP)
-    if (remaining <= 0) break
+    const { logId, remaining } = await startRound(deps, sectionId, MAX_STEP)
+    if (remaining <= 0 || logId === null) break
     if (remaining >= previous) stagnant += 1
     else stagnant = 0
     if (stagnant >= 2) throw new QuotaExhausted()
@@ -57,7 +57,7 @@ async function runSection(deps: LearningDeps, courseId: string, sectionId: strin
     const step = Math.min(MAX_STEP, remaining)
     const final = remaining - step <= 0
     say(deps, `report ${step}s${final ? " flush" : ""}`)
-    await report(deps, courseId, sectionId, step, final, type)
+    await report(deps, courseId, sectionId, logId, step, final, type)
     submitted += step
     rounds += 1
   }

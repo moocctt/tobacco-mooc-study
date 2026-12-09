@@ -230,7 +230,7 @@ test("coverage3: remaining branch gaps", async () => {
 
   let remaining = 10
   const learning = {
-    fetchImpl: async (url: string) => new Response(JSON.stringify(url.includes("start-progress") ? { remainingTime: remaining-- } : {}), { status: 200 }),
+    fetchImpl: async (url: string) => new Response(JSON.stringify(url.includes("start-progress") ? { id: "log", remainingTime: remaining-- } : {}), { status: 200 }),
     token: () => "t", dryRun: true, log: () => {}, now: () => 1,
   } as any
   await runCourse(learning, "c")
@@ -283,7 +283,7 @@ test("coverage4: final branch gaps", async () => {
   gw.fetchImpl = async (url: string) => {
     if (url.includes("start-progress")) {
       const remainingTime = startCount++ === 0 ? 10 : 0
-      return new Response(JSON.stringify({ remainingTime }), { status: 200 })
+      return new Response(JSON.stringify({ id: "log", remainingTime }), { status: 200 })
     }
     return new Response(JSON.stringify({ hourSelf: 1, requireCourseHour: 2, items: [] }), { status: 200 })
   }
@@ -305,7 +305,7 @@ async function gatewayRun(c: any) {
 
 test("coverage5: optional branches", async () => {
   const deps = {
-    fetchImpl: async (url: string) => new Response(JSON.stringify(url.includes("start-progress") ? { remainingTime: 10 } : {}), { status: 200 }),
+    fetchImpl: async (url: string) => new Response(JSON.stringify(url.includes("start-progress") ? { id: "log-1", remainingTime: 10 } : {}), { status: 200 }),
     token: () => "t",
     dryRun: true,
     log: () => {},

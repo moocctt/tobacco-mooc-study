@@ -11,7 +11,11 @@ function deps(script: Array<Record<string, any>>, dryRun = false) {
       fetchImpl: async (url: string, init?: RequestInit) => {
         if (init?.method === "POST") posts.push(url)
         const next = script[Math.min(index++, script.length - 1)]
-        return new Response(JSON.stringify(next), { status: 200 })
+        // start-progress 需返回 logId（逆向确认 video/doc-progress 上报必带）
+        const body = url.includes("start-progress") && next && next.remainingTime !== undefined && next.id === undefined
+          ? { id: `log-${index}`, ...next }
+          : next
+        return new Response(JSON.stringify(body), { status: 200 })
       },
       token: () => "tok",
       log: () => {},

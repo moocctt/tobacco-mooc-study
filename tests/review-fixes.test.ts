@@ -164,7 +164,7 @@ test("review fix: gateway learning path logs and section type fallback", async (
     fetchImpl: async (url: string) => {
       if (url.includes("course-front/register")) return new Response(JSON.stringify({ versionId: "v1", register: true }), { status: 200 })
       if (url.includes("chapter-progress")) return new Response(JSON.stringify([{ courseChapterSections: [{ referenceId: "s1", progress: { finishStatus: 0 } }] }]), { status: 200 })
-      if (url.includes("start-progress")) { starts += 1; return new Response(JSON.stringify({ remainingTime: starts === 1 ? 10 : 0 }), { status: 200 }) }
+      if (url.includes("start-progress")) { starts += 1; return new Response(JSON.stringify({ id: `log-${starts}`, remainingTime: starts === 1 ? 10 : 0 }), { status: 200 }) }
       return new Response("{}", { status: 200 })
     },
     fs: fs(), env: {}, now: () => 1, user: "u",
@@ -175,7 +175,7 @@ test("review fix: gateway learning path logs and section type fallback", async (
 
 test("review fix: runCourse section without explicit type", async () => {
   const result = await runCourse({
-    fetchImpl: async () => new Response(JSON.stringify({ remainingTime: 0 }), { status: 200 }),
+    fetchImpl: async () => new Response(JSON.stringify({ id: "log-1", remainingTime: 0 }), { status: 200 }),
     token: () => "t",
     sections: async () => [{ sectionId: "s1" }],
   } as any, "c1")

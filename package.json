@@ -1,6 +1,7 @@
 {
   "name": "tobacco-mooc-study-helper",
   "private": true,
+  "packageManager": "npm@11.20.0",
   "workspaces": [
     "server",
     "client"

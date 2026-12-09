@@ -61,7 +61,7 @@
 < Content-Type: application/json;charset=UTF-8
 < Content-Length: 273
 < Connection: keep-alive
-< Set-Cookie: acw_tc=2760828e17967757760992915e7fc08fe18717a7fb05a9dd59a53f63362b6a;path=/;HttpOnly;Max-Age=1800
+< Set-Cookie: acw_tc=<redacted>;path=/;HttpOnly;Max-Age=1800
 < Server: openresty
 < Access-Control-Allow-Origin: mooc.ctt.cn
 < X-Frame-Options: SAMEORIGIN
@@ -71,4 +71,4 @@
 { [273 bytes data]
 100   273  100   273    0     0   1214      0 --:--:-- --:--:-- --:--:--  1213
 * Connection #0 to host 127.0.0.1 left intact
-{"age":39,"dutyName":"员工","dutyPropertyName":"专卖管理","fullName":"陈学新","id":"<脱敏memberId>","jobNo":null,"organization":{"id":"<脱敏组织ID>","name":"专卖办"},"phoneNumber":"15980250706","rankName":"无","sex":0}
+{"age":39,"dutyName":"员工","dutyPropertyName":"专卖管理","fullName":"<redacted>","id":"<脱敏memberId>","jobNo":null,"organization":{"id":"<脱敏组织ID>","name":"专卖办"},"phoneNumber":"<redacted>","rankName":"无","sex":0}

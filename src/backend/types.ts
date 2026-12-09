@@ -51,7 +51,7 @@ export interface RunOptions {
 export interface RunResult { ok: boolean; rounds: number; submitted: number }
 export interface RunSummary { ok: number; total: number }
 export interface CourseLog { id: string; name: string; lastAccessTime: number; finishStatus: FinishStatus; studyTotalTime: number }
-export interface QrLoginOptions { signal?: AbortSignal; key?: string; onQr?: (channel: QrChannel, cycle: number, png: Uint8Array, uid: string) => void; onError?: (channel: QrChannel, message: string) => void }
+export interface QrLoginOptions { signal?: AbortSignal; key?: string; onQr?: (channel: QrChannel, cycle: number, png: Uint8Array, uid: string) => void; onError?: (channel: QrChannel, message: string) => void; poll?: { ttlMs?: number; cycles?: number; intervalMs?: number; sleep?: (ms: number) => Promise<void> } }
 export interface QrLoginResult { user: string; kind: QrChannel; token?: string; source?: string }
 
 export interface StudyGateway {

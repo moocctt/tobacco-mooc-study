@@ -236,6 +236,7 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       try {
         result = await gateway.qrLoginBoth({
           signal: controller.signal,
+          poll: { ttlMs: 55_000, cycles: 3, intervalMs: 2_000 },
           onQr: (channel, cycle, png, uid) => {
             if (generation !== state.accountGeneration || controller.signal.aborted) return
             if (state.overlay.kind !== "qr") return

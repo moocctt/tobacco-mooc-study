@@ -79,7 +79,7 @@ export function createStudyGateway(deps: GatewayDeps): StudyGateway {
     async setUser(name) { user = name; token = auth.loadToken(user)?.access_token ?? "" },
     async addAccount(username, password) { return addAccount(deps.fs, username, password) },
     async qrLoginBoth(opts) {
-      const result = await qrLoginBoth({ ...http, onQr: opts.onQr, onError: opts.onError, signal: opts.signal, key: deps.env.MOOC_HASH_KEY })
+      const result = await qrLoginBoth({ ...http, onQr: opts.onQr, onError: opts.onError, signal: opts.signal, key: deps.env.MOOC_HASH_KEY, poll: opts.poll })
       if (result.token) {
         auth.saveToken(result.user, {
           access_token: result.token,

@@ -5,6 +5,7 @@ import { createStudyGateway } from "../src/backend/index.ts"
 import { runCourse } from "../src/backend/learning.ts"
 import { addAccount, credentialsFor } from "../src/backend/auth.ts"
 import { qrLoginBoth } from "../src/backend/qr.ts"
+import { decryptField } from "../src/backend/crypto.ts"
 
 function fs(files: Record<string, string> = {}) {
   return { files, readFile: (p: string) => files[p] ?? null, writeFile: (p: string, s: string) => { files[p] = s }, mkdir: () => {} }
@@ -73,7 +74,10 @@ test("review fix: QR returns token, uses uuid/openId, and supports cancel", asyn
     },
   } as any)
   assert.equal(result.token, "app-token")
-  assert.ok(calls.some((u) => u.includes("app-uuid")))
+  const checkUrl = calls.find((u) => u.includes("loginCheck")) ?? ""
+  assert.ok(checkUrl)
+  assert.equal(decryptField(new URL(checkUrl).searchParams.get("uuid") ?? ""), "app-uuid")
+  assert.equal(decryptField(new URL(checkUrl).searchParams.get("organizationId") ?? ""), "1")
 
   await assert.rejects(() => qrLoginBoth({
     token: () => "",

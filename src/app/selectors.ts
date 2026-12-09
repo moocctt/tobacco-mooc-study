@@ -96,10 +96,3 @@ export function hoursText(
   ].filter(Boolean).join("  ")
 }
 
-export function columnsFor(mode: LayoutMode, columns: number): string[] {
-  if (mode === "phone") return ["state", "name", "hours"]
-  if (columns < 66) return ["state", "name", "required", "hours"]
-  if (columns < 78) return ["state", "name", "required", "reg", "push"]
-  if (columns < 94) return ["state", "name", "required", "type", "reg", "push"]
-  return ["type", "required", "state", "name", "reg", "push", "url"]
-}

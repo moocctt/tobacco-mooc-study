@@ -52,6 +52,8 @@ jobs:
           cache: npm
       - name: 安装依赖
         run: npm ci
+      - name: 类型检查（src-only 门禁）
+        run: npm run typecheck
       - name: 单元与集成测试
         run: npm test
       - name: 覆盖率门槛（100/100/100）

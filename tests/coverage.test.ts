@@ -9,7 +9,7 @@ import { resultLine } from "../src/backend/result.ts"
 import { pngToAscii, qrAscii, qrLoginBoth } from "../src/backend/qr.ts"
 import { runAction, moveSelection } from "../src/app/actions.ts"
 import { openMenu, menuActionForDigit, MENU_ITEMS } from "../src/app/menu.ts"
-import { displayStateOf, isDoneState, layoutFor, visibleRows, sortRows, countsOf, hoursText, columnsFor } from "../src/app/selectors.ts"
+import { displayStateOf, isDoneState, layoutFor, visibleRows, sortRows, countsOf, hoursText } from "../src/app/selectors.ts"
 import { createInitialState, log } from "../src/app/state.ts"
 import { view } from "../src/app/view.ts"
 import { handleKey } from "../src/app/keys.ts"
@@ -173,11 +173,6 @@ test("coverage: selectors all branches", () => {
   assert.equal(sortRows([{ name: "a", state: "未开始" }], 4).length, 1)
   assert.equal(countsOf(rows).all, 2)
   assert.match(hoursText({ hourSelf: 1, requireCourseHour: 2, hourTrain: 3 }, { cap: 1, used: 2 }, false, countsOf(rows)), /集中培训 3\/-/)
-  assert.deepEqual(columnsFor("phone", 40), ["state", "name", "hours"])
-  assert.deepEqual(columnsFor("compact", 40), ["state", "name", "required", "hours"])
-  assert.deepEqual(columnsFor("compact", 70), ["state", "name", "required", "reg", "push"])
-  assert.deepEqual(columnsFor("compact", 80), ["state", "name", "required", "type", "reg", "push"])
-  assert.deepEqual(columnsFor("wide", 120), ["type", "required", "state", "name", "reg", "push", "url"])
 })
 
 test("coverage: state and view branches", () => {

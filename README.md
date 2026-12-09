@@ -6,6 +6,10 @@
 > 本分支是 [`main`](../../tree/main) 工具集的**逆向工作台**：脱壳方法、反编译产物、协议结论、漏洞分析。
 > 工具代码在 main 分支（`mooc_login` / `mooc_ws` / `mooc_auto_study`），这里记录「这些代码是怎么逆出来的」。
 
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="逆向解包分析：从安装包到协议全貌">
+</p>
+
 ---
 
 ## 核心成果速览
@@ -32,6 +36,10 @@
 | ELF 加固 | section header 破坏 | program header 解析 |
 
 **脱壳方案**（`tobacco-re/ptrace_dump.go` / `dump_range.go`）：`ptrace(PTRACE_ATTACH)` 附加进程 → 读 `/proc/<pid>/maps` 定位候选 → 读 `/proc/<pid>/mem` 扫描 `dex\n` magic → 按 header `file_size` dump → 修正 checksum/signature → jadx 反编译。
+
+<p align="center">
+  <img src="./assets/readme/flow.svg" width="100%" alt="逆向分析四步流程：提取安装包、解包、定位模块、复现协议">
+</p>
 
 ---
 

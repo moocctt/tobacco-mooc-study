@@ -218,6 +218,8 @@ class PlatformClient {
     this.fp = fingerprintFor(opts.account.key);
     this.stopReason = null;
     this.mediaCache = /* @__PURE__ */ new Map();
+    // 课程库 singleMark 按课程复用（对齐 main/web/tui 语义；审计 C2 三分支漂移）
+    this.libraryUuids = /* @__PURE__ */ new Map();
   }
   headers() {
     return {
@@ -534,8 +536,8 @@ class PlatformClient {
       }
     });
   }
-  /** 课程库课程的 video-progress：全字段 AES-128-ECB + 随机 singleMark（无 encrypt 字段） */
-  commitVideoEnc(logId, study, loc, total) {
+  /** 课程库课程的 video-progress：全字段 AES-128-ECB + 课程级 singleMark（无 encrypt 字段） */
+  commitVideoEnc(logId, study, loc, total, singleMark) {
     return this.req("POST", API_VIDEO, {
       data: {
         logId: encField(logId),
@@ -543,7 +545,7 @@ class PlatformClient {
         studyTime: encField(study),
         resourceTotalTime: encField(total),
         organizationId: encField(1),
-        singleMark: encField(crypto.randomUUID())
+        singleMark: encField(singleMark || crypto.randomUUID())
       }
     });
   }
@@ -607,7 +609,9 @@ class PlatformClient {
       if (use) this.say(`         (${note})`);
     }
     let total = null;
-    const sessionUuid = library ? crypto.randomUUID() : void 0;
+    const sessionUuid = library
+      ? (this.libraryUuids.get(courseId) ?? (this.libraryUuids.set(courseId, crypto.randomUUID()), this.libraryUuids.get(courseId)))
+      : void 0;
     let rounds = 0;
     let submitted = 0;
     let prevRem = null;
@@ -641,7 +645,7 @@ class PlatformClient {
       if (total === null) total = rem + sec.studied;
       const step = Math.min(step0, rem);
       const loc = Math.min(total, total - rem + step);
-      const [code, body] = MEDIA_TYPES.has(stype) ? library ? await this.commitVideoEnc(logId, step, loc, total) : await this.commitVideo(logId, step, loc, total) : library ? await this.commitDocEnc(logId, loc, sessionUuid) : await this.commitDoc(logId, loc);
+      const [code, body] = MEDIA_TYPES.has(stype) ? library ? await this.commitVideoEnc(logId, step, loc, total, sessionUuid) : await this.commitVideo(logId, step, loc, total) : library ? await this.commitDocEnc(logId, loc, sessionUuid) : await this.commitDoc(logId, loc);
       if (code !== 200) {
         if (body && Number(body.errorCode) === 40909) {
           await this.sleep(1e3);

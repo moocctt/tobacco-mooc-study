@@ -91,6 +91,24 @@ describe('runCourse · 课程库课程（clientType=0 + 加密上报）', () => 
     expect(calls.some((x) => x.url.endsWith('/course-progress-update'))).toBe(true);
   });
 
+  it('golden: video 与 doc 共用课程级 singleMark（跨分支语义一致）', async () => {
+    const { fetchImpl, calls } = libraryStub();
+    const c = makeClient(fetchImpl);
+    await c.runCourse('lib-c');
+
+    const video = calls.find((x) => x.url.endsWith('/video-progress'))!;
+    const doc = calls.find((x) => x.url.endsWith('/doc-progress'))!;
+    const vMark = decField(video.body!.singleMark);
+    const dMark = decField(doc.body!.singleMark);
+    expect(vMark).toMatch(/^[0-9a-f-]{36}$/);
+    expect(dMark).toBe(vMark);   // 同课程 video/doc 必须同一 singleMark
+
+    // 同一 client 第二轮同课程仍复用（课程级缓存，不随小节/轮次变化）
+    await c.runCourse('lib-c');
+    const video2 = calls.filter((x) => x.url.endsWith('/video-progress'))[1];
+    if (video2) expect(decField(video2.body!.singleMark)).toBe(vMark);
+  });
+
   it('rem<=0 但本轮已上报 → OK（待平台汇总），不再返回 FAIL', async () => {
     const { fetchImpl } = libraryStub({ finishOnCommit: false, zeroAfterFirst: true });
     const c = makeClient(fetchImpl);

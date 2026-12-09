@@ -1,7 +1,7 @@
 name: CI
 on:
-  push: { branches: [ext, ext-native] }
-  pull_request: { branches: [ext, ext-native] }
+  push: { branches: [extension, ext, ext-native] }
+  pull_request: { branches: [extension, ext, ext-native] }
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -10,6 +10,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: 类型检查（src-only 门禁）
+        run: npm run typecheck
       # 只跑单测: e2e 要连本地 dev-chrome.sh 的 9223 调试实例, CI 上没有
       - run: npm run test:unit
       - name: 隐私政策单一来源一致性

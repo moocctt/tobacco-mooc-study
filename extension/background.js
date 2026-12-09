@@ -465,8 +465,12 @@ const maybeRefreshChromeUi = () => {
       }
     })();
   });
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg?.type !== "TOKEN_CAPTURE" || !msg.token?.access_token) return;
+    // 只接受学院域名内容脚本发来的令牌；扩展内部页面（console.html 等）不得伪造捕获，
+    // 否则任何 content script 同型消息都会写入 capturedToken（审计报告 5.4）。
+    const fromHost = sender?.tab?.id != null && /^https:\/\/mooc\.ctt\.cn\//.test(String(sender.url || sender.tab?.url || ""));
+    if (!fromHost) return;
     void (async () => {
       try {
         const got = await chrome.storage.local.get([TOKENS_KEY, ACTIVE_KEY, "mooc.awaitImport", "mooc.importSuppressed"]);

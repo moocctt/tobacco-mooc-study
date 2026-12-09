@@ -69,7 +69,7 @@ wslc run -d --name nginx --restart always --network webnet `
 | :-- | :-- |
 | restart 策略 | 只支持 `no` / `always`，**不支持 `unless-stopped`** |
 | 无 compose | 三只容器手工编排；容器名/别名（db、app）即服务发现，与 compose 里的 hostname 对齐 |
-| nginx 挂载 | 必须挂**完整主配置**（nginx/nginx.conf → /etc/nginx/nginx.conf）；挂 server 块到 conf.d/default.conf 时 `map` 指令报 "not allowed here" |
+| nginx 挂载 | 两种方式均可：挂**完整主配置**（nginx/nginx.conf → /etc/nginx/nginx.conf）、或只挂 server 块（default.conf → conf.d/default.conf）。两份配置的转发头已统一用 `$remote_addr`/`$scheme` 覆盖写入，server 块内不再含只能放在 http 上下文的 `map` 指令 |
 | 端口发布 | `-p 80:80` 实际发布到 `127.0.0.1:80`（本机访问）；对外暴露需在宿主再架一层（TLS 终结推荐在这一层做） |
 
 ## 验证

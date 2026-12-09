@@ -137,6 +137,10 @@ export async function withPlatform<T>(userId: string, fn: (token: string) => Pro
   try { return await fn(await platformToken(userId, log)); }
   catch (e) {
     if (e instanceof PlatformError && e.auth) {
+      // 引擎运行期禁止快路径重登：引擎持有启动时的 token 快照，平台单会话（enableUnique=1）
+      // 下新登录会顶掉引擎的旧 token，而引擎无中途换 token 机制，只能整体报错（审计 P0-3）。
+      // 慢路径 platformToken 的 TTL 失效已有 _engineRunning 豁免，这里必须同样豁免。
+      if (_engineRunning(userId)) throw e;
       invalidateToken(userId);
       return fn(await platformToken(userId, log));
     }

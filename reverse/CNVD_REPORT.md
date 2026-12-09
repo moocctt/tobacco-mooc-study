@@ -47,7 +47,7 @@ curl 'https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<任意memb
   "dutyName": "员工",
   "dutyPropertyName": "专卖管理",
   "fullName": "<脱敏姓名>",
-  "id": "707e08fe-726c-11e6-99f3-00163e005637",
+  "id": "<脱敏memberId>",
   "organization": {"id": "8a99d58c5ab802a2015acad2c44e42df", "name": "专卖办"},
   "phoneNumber": "<脱敏手机号>",
   "rankName": "无",

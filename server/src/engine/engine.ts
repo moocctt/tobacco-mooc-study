@@ -222,6 +222,7 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
       }
 
       const step = Math.min(step0, rem, API.MAX_STEP);
+      const isFinal = rem - step <= 0;
       const isMedia = MEDIA.has(sec.type);
       const libUuid = library ? (libraryUuids.get(courseId) ?? libraryUuids.set(courseId, randomUUID()).get(courseId)!) : null;
       // 课程库课程（clientType=0）：全字段 AES-128-ECB，无 encrypt/flush（逆向 analysis.md §7.1）；
@@ -241,7 +242,7 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
                 studyTime: Math.trunc(step),
                 lessonLocation: Math.trunc(Math.min(total, total - rem + step)),
                 resourceTotalTime: Math.trunc(total),
-                flush: 'false',
+                flush: isFinal ? 'true' : 'false',
               } })
         : await req('POST', API.DOC, { data: library
             ? {
@@ -260,6 +261,9 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
       submitted += step;
       state.submitted = submitted;
       state.totalSubmitted += submitted;   // run 级累计: EngineRun.submitted 不再只记最后一小节（审计 P2-6）
+      // 平台只在 flush=true 的终报后把小节 finishStatus 翻成已完成：
+      // 学时报满的最后一轮必须带 flush=true，否则视频永远停在「复习」而专题不结算。
+      // 逆向依据：origin/main:userscript/tobacco-mooc-fast.user.js:735-740（实测 12×flush=false + 1×flush=true → fin=2）
       if (courseId) {
         try { await progressUpdate(courseId); } catch (e) { log(`  · 进度刷新失败（不影响已提交学时）：${e instanceof Error ? e.message : e}`); }
       }

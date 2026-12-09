@@ -3,15 +3,20 @@
 > 基于逆向成果（反作弊/学时口径/课程体系/结算机制）对照现有油猴脚本（fast + unattended）
 > 结论：两个脚本对「我的课程」链路已完善，但对「课程库/班级」链路存在关键缺失
 
+> [!NOTE]
+> **状态更新（2026-12）**：改进点 1 已在 main 分支 commit `d632063` 落地（课程库全字段 AES-128-ECB），
+> web `e617800` / tui `2e22651`+`c992a4d` / extension `cd5b994` / skill 分支同步补课程库协议。
+> 下表的「现状」列保留当时的分析快照，不代表当前代码状态；请以各分支最新提交为准。
+
 ## 改进点总览
 
-| # | 改进点 | 严重度 | 现状 |
-|---|---|---|---|
-| 1 | 课程库全字段 AES 加密缺失 | 🔴 高（功能失效） | 脚本无 AES 函数，明文 422 失败 |
-| 2 | 课程层完成态复核不足 | 🟡 中（误报完成） | 只看小节 finishStatus |
-| 3 | 学时口径档位未严格约束 | 🟡 中（精度） | 生活化档位，未按工作档位 |
-| 4 | 单端冲突 90902 处理 | 🟡 中（稳定性） | 需确认 |
-| 5 | 班级 graduateStatus 判定 | 🟡 中 | 展开课程，判定需确认 |
+| # | 改进点 | 严重度 | 现状（分析时快照） | 当前状态 |
+|---|---|---|---|---|
+| 1 | 课程库全字段 AES 加密缺失 | 🔴 高（功能失效） | 脚本无 AES 函数，明文 422 失败 | ✅ 已修复（main `d632063`，全分支收敛） |
+| 2 | 课程层完成态复核不足 | 🟡 中（误报完成） | 只看小节 finishStatus | ✅ 已实现 waitCourseFinish 轮询 courseFinish |
+| 3 | 学时口径档位未严格约束 | 🟡 中（精度） | 生活化档位，未按工作档位 | ⚠️ 未改（产品层权衡） |
+| 4 | 单端冲突 90902 处理 | 🟡 中（稳定性） | 需确认 | ✅ 已实现 createTokenHunter + AUTH_CODES 处理 |
+| 5 | 班级 graduateStatus 判定 | 🟡 中 | 展开课程，判定需确认 | ✅ 已实现 classFinish + waitClassFinish 查 [3,4] |
 
 ---
 
@@ -24,7 +29,11 @@
 | 我的课程 | 1 | `encrypt=false` 明文 |
 | 课程库 | 0 | **全字段 AES**（无 encrypt 字段，明文 422 拒绝） |
 
-**现状**：`fast.user.js` / `unattended.user.js` 均**无 AES 加密函数**（grep `createCipheriv/AES/CryptoJS` 计数 0），所有上报统一 `encrypt: "false"` 明文。课程库课程（`registerStudy` 报名、`library=true` 路径）会因明文上报被 422 拒绝。
+**现状（分析时快照，已过时）**：`fast.user.js` / `unattended.user.js` 均**无 AES 加密函数**（grep `createCipheriv/AES/CryptoJS` 计数 0），所有上报统一 `encrypt: "false"` 明文。课程库课程（`registerStudy` 报名、`library=true` 路径）会因明文上报被 422 拒绝。
+
+**当前状态（2026-12）**：main 分支 commit `d632063` 已在两个油猴脚本内联纯 JS AES-128-ECB，
+`library=true` 路径走 `buildReportData()` 全字段加密、无 `encrypt` 字段；对应测试 `tests/aes.test.js` 20 项全绿。
+其他分支（web/tui/extension/skill）已按各自技术栈实现同一协议，详见各分支提交。本节下方的实现代码仅为当时的建议草案。
 
 **改进**：新增 AES-128-ECB 加密（复用 `mooc_inject.py` 的密钥 `d8cg8gVakEq9Agup`），课程库课程上报时：
 
@@ -95,4 +104,4 @@ data = { logId: enc(logId), studyTime: enc(step), lessonLocation: enc(...), reso
 
 核心链路（我的课程 clientType=1 明文）已完善（createTime 回溯 + flush 终报 + 核验 + 冲突重试 + 日配额）。
 
-**最高优先级**是改进点 1（课程库 AES）——它导致「课程库」整条链路刷课失败，是功能性 bug；其余为可靠性/精度改进。
+改进点 1（课程库 AES）曾导致「课程库」整条链路刷课失败，是当时最高优先级的功能性 bug，**现已修复**（main `d632063` 及全分支同步）；其余为可靠性/精度改进。

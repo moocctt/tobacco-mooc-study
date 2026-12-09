@@ -1,29 +1,0 @@
-===== 请求时间: 2026-12-09T00:23:30Z =====
-===== 请求（无 Authorization 头）=====
-* Uses proxy env variable no_proxy == 'localhost,127.0.0.0/8,127.0.0.1,::1,.localhost,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,224.0.0.0/4,fc00::/7,fe80::/10,ff00::/8,.local,.lan,.home,.home.arpa,.localdomain,.intranet,.corp,.test,.example,.invalid,.internal,.svc,.cluster,.docker,.nip.io,.sslip.io,.lvh.me,.localtest.me,.traefik.me,.vcap.me,.localho.st,.ts.net,.beta.tailscale.net,100.64.0.0/10,fd7a:115c:a1e0::/48'
-* Uses proxy env variable https_proxy == 'http://127.0.0.1:7899'
-  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
-                                 Dload  Upload   Total   Spent    Left  Speed
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0*   Trying 127.0.0.1:7899...
-* Connected to 127.0.0.1 (127.0.0.1) port 7899
-* CONNECT tunnel: HTTP/1.1 negotiated
-* allocate connect buffer
-* Establish HTTP proxy tunnel to mooc.ctt.cn:443
-> CONNECT mooc.ctt.cn:443 HTTP/1.1
-> Host: mooc.ctt.cn:443
-> User-Agent: curl/8.7.1
-> Proxy-Connection: Keep-Alive
-> 
-< HTTP/1.1 200 Connection established
-< 
-* CONNECT phase completed
-* CONNECT tunnel established, response 200
-* ALPN: curl offers h2,http/1.1
-* (304) (OUT), TLS handshake, Client hello (1):
-} [316 bytes data]
-*  CAfile: /etc/ssl/cert.pem
-*  CApath: none
-  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:03 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:04 --:--:--     0* LibreSSL SSL_connect: SSL_ERROR_SYSCALL in connection to mooc.ctt.cn:443 
-  0     0    0     0    0     0      0      0 --:--:--  0:00:05 --:--:--     0
-* Closing connection
-curl: (35) LibreSSL SSL_connect: SSL_ERROR_SYSCALL in connection to mooc.ctt.cn:443 

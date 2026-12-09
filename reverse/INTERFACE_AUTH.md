@@ -17,7 +17,7 @@
 | `training/.../center-page` | GET | 401 | ✅ 有鉴权 | `center-page.json` |
 | `human/member/verification-code` | GET | 401 | ✅ 有鉴权 | `verification-code.json` |
 
-**结论**：`getMemberInfo` 是唯一未鉴权接口（无 token 返回 200 + 完整 PII），其余接口均正确鉴权（401/422）。
+**结论**：`getMemberInfo` 未鉴权（无 token 返回 200 + 完整 PII）；`file-info-app` 返回 200 null 待确认；其余接口均正确鉴权（401/422）。
 
 ## 二、getMemberInfo 未鉴权实测证据（脱敏）
 
@@ -75,6 +75,6 @@ curl 'https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<uuid>' -H 
 
 ## 四、结论
 
-1. **鉴权整体正常**，唯独 `getMemberInfo` 漏鉴权（孤立的未授权访问接口）；
+1. **鉴权整体正常**，`getMemberInfo` 漏鉴权（孤立的未授权访问接口）；`file-info-app` 返回 200 null 待确认；其余 401/422；
 2. 该接口未鉴权 + 返回完整 PII（姓名/手机号/职务/组织）= 未授权访问导致敏感信息泄露，**有存档证据可提交 CNVD**；
 3. 其余接口鉴权正常，业务逻辑漏洞（createTime 回溯、displayDynamic 绕过）属逻辑层，不属鉴权缺失。

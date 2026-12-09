@@ -39,7 +39,7 @@ curl 'https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<任意memb
   -H 'Accept: application/json'
 ```
 
-完整请求/响应证据（含 HTTP status、请求头、时间戳）：`evidence/cnvd/getMemberInfo_noauth_<id>.verbose.txt`
+完整请求/响应证据（含 HTTP status、请求头、时间戳）：`reverse/evidence/cnvd/getMemberInfo_noauth.verbose.txt`
 
 响应（脱敏）：
 ```json
@@ -75,7 +75,7 @@ curl 'https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<任意memb
 
 | 证据 | 路径 | 内容 |
 |---|---|---|
-| 未鉴权完整请求/响应 | `tobacco-re/evidence/cnvd/getMemberInfo_noauth_<id>.verbose.txt` | curl -v 输出（HTTP status + 请求头 + 时间戳 + 响应 body） |
+| 未鉴权完整请求/响应 | `reverse/evidence/cnvd/getMemberInfo_noauth.verbose.txt` | curl -v 输出（HTTP/1.1 200 + 请求头 + 时间戳 + 响应 body） |
 | 带 token 对比响应 | `tobacco-re/evidence/cnvd/getMemberInfo_auth.json` | 与无 token 响应一致，证明不检查鉴权 |
 | 复现脚本 | `tobacco-re/evidence/cnvd/fetch_noauth.sh` | 一键复现未鉴权请求 |
 | 接口鉴权梳理 | `reverse/INTERFACE_AUTH.md` | 9 接口鉴权测试存档 |

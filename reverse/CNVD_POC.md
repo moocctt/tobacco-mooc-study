@@ -23,7 +23,7 @@ curl 'https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<任意memb
   "fullName": "<脱敏姓名>",
   "id": "<脱敏memberId>",
   "jobNo": "<脱敏工号>",
-  "organization": {"id": "8a99d58c5ab802a2015acad2c44e42df", "name": "专卖办"},
+  "organization": {"id": "<脱敏组织ID>", "name": "专卖办"},
   "phoneNumber": "<脱敏手机号>",
   "rankName": "无",
   "sex": 0
@@ -35,8 +35,8 @@ curl 'https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<任意memb
 | 接口（均无 token） | 响应 |
 |---|---|
 | `human/member/getMemberInfo` | ✅ **返回完整 PII（未鉴权）** |
-| `human/task` | `errorCode 900000 Invalid input`（有鉴权） |
-| `course-study/subject/chapter-progress` | `errorCode 0 Access is Denied`（有鉴权） |
+| `human/task` | HTTP 422（有鉴权，无 token 参数校验失败） |
+| `course-study/subject/chapter-progress` | HTTP 401（有鉴权） |
 
 ### 泄露字段
 

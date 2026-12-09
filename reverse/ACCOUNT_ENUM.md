@@ -14,7 +14,7 @@
 **UUID v1 结构**（已解析）：
 
 ```
-memberId = 707e08fe-726c-11e6-99f3-00163e005637
+memberId = <脱敏memberId>
            时间戳(60bit)  版本1  时钟序列  MAC节点
 ```
 

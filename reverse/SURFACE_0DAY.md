@@ -12,7 +12,7 @@
 **实测**（不带 Authorization 头）：
 
 ```bash
-curl "https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=707e08fe-..."
+curl "https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=<脱敏memberId>..."
 # 返回（无 token）：
 {"age":39,"dutyName":"员工","dutyPropertyName":"专卖管理",
  "fullName":"<真实姓名>","phoneNumber":"<真实手机号>",
@@ -37,7 +37,7 @@ curl "https://mooc.ctt.cn/api/v1/human/member/getMemberInfo?memberId=707e08fe-..
 ### 2.1 memberId 是 UUID v1（可预测枚举）✅
 
 ```
-memberId = 707e08fe-726c-11e6-99f3-00163e005637
+memberId = <脱敏memberId>
                       ^^^^
                       版本 1 = UUID v1（时间戳 + MAC 地址）
 ```

@@ -95,3 +95,44 @@ test("qrLoginBoth poll cycles reissue codes and respect sleep", async () => {
   assert.equal(n, 2)                               // 第一张码未扫 → 换第二张
   assert.ok(slept.length >= 1)
 })
+
+
+test("qrLoginBoth wechat channel polls with sleep until authorized", async () => {
+  let statusCalls = 0
+  const slept: number[] = []
+  const result = await qrLoginBoth({
+    fetchImpl: async (url: string) => {
+      if (url.includes("deriveQRCode")) return new Response(JSON.stringify({ uuid: "u1", data: tiny }), { status: 200 })
+      if (url.includes("loginCheck")) return new Response(JSON.stringify({}), { status: 200 })
+      if (url.includes("createQRCode")) return new Response(JSON.stringify({ uuid: "w1" }), { status: 200 })
+      if (url.includes("checkUUIDStatus")) {
+        statusCalls += 1
+        return new Response(JSON.stringify(statusCalls >= 2 ? { status: true, openId: "o1" } : {}), { status: 200 })
+      }
+      if (url.includes("weChat-auth")) return new Response(JSON.stringify({ access_token: "wtok", userid: "wu" }), { status: 200 })
+      return new Response("{}", { status: 200 })
+    },
+    token: () => "",
+    poll: { ttlMs: 100, cycles: 1, intervalMs: 1, sleep: async (ms) => { slept.push(ms) } },
+  } as any)
+  assert.equal(result.kind, "wechat")
+  assert.equal(result.token, "wtok")
+  assert.equal(statusCalls, 2)
+  assert.ok(slept.length >= 1, "wechat 未授权时应 sleep 后再查")
+})
+
+
+test("qrLoginBoth uses default sleep when no poll.sleep provided", async () => {
+  let loginChecks = 0
+  const result = await qrLoginBoth({
+    fetchImpl: async (url: string) => {
+      if (url.includes("deriveQRCode")) return new Response(JSON.stringify({ uuid: "u3", data: tiny }), { status: 200 })
+      if (url.includes("loginCheck")) { loginChecks += 1; return new Response(JSON.stringify(loginChecks >= 2 ? { access_token: "dtok" } : {}), { status: 200 }) }
+      return new Response("{}", { status: 200 })
+    },
+    token: () => "",
+    poll: { ttlMs: 200, cycles: 1, intervalMs: 1 },
+  } as any)
+  assert.equal(result.kind, "app")
+  assert.equal(loginChecks, 2)
+})

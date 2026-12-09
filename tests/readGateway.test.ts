@@ -69,3 +69,59 @@ test("fetchLogs reads course logs", async () => {
   const logs = await fetchLogs({ fetchImpl: async () => new Response(JSON.stringify(rows), { status: 200 }), token: () => "tok" } as any, 0, 7)
   assert.equal(logs.length, 1)
 })
+
+
+test("fetchSections treats non-200 register as library course", async () => {
+  const data = await fetchSections(depsFor({
+    "/api/v1/course-study/course-front/register": {},
+    "/api/v1/course-study/course-front/registerStudy": {},
+    "/api/v1/course-study/course-front/info/c2?source=1&type=1": {},
+  }), "c2")
+  // depsFor 恒 200；用独立 fetchImpl 覆盖非 200
+  const d = {
+    fetchImpl: async (url: string) => {
+      if (url.endsWith("/register")) return new Response("{}", { status: 422 })
+      return new Response("{}", { status: 200 })
+    },
+    token: () => "tok",
+  } as any
+  const r = await fetchSections(d, "c2")
+  assert.equal(r.library, true)
+  assert.deepEqual(r.sections, [])
+  assert.equal(data.library, true)
+})
+
+test("fetchSections library fallback maps secName and unknown fileType", async () => {
+  const d = {
+    fetchImpl: async (url: string) => {
+      if (url.includes("/info/")) return new Response(JSON.stringify({ courseChapters: [
+        { courseChapterSections: [
+          { sectionName: "备用名", fileType: "weird" },
+          {},
+        ] },
+        {},
+      ] }), { status: 200 })
+      return new Response("{}", { status: 200 })
+    },
+    token: () => "tok",
+  } as any
+  const r = await fetchSections(d, "c3")
+  assert.equal(r.library, true)
+  assert.equal(r.sections.length, 2)
+  assert.equal(r.sections[0]!.name, "备用名")
+  assert.equal(r.sections[0]!.type, 0)
+  assert.equal(r.sections[0]!.sectionId, "")
+  assert.equal(r.sections[1]!.resourceId, "")
+})
+
+
+test("fetchSections with non-array chapters falls back to empty list", async () => {
+  const d = {
+    fetchImpl: async () => new Response(JSON.stringify({ versionId: "v9", register: true }), { status: 200 }),
+    token: () => "tok",
+  } as any
+  const r = await fetchSections(d, "c9")
+  assert.equal(r.library, false)
+  assert.deepEqual(r.sections, [])
+  assert.equal(r.versionId, "v9")
+})

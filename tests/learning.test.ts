@@ -99,3 +99,30 @@ test("library course uses clientType=0 and AES-encrypted report", async () => {
   assert.equal(decryptField(params.get("organizationId")!), "1")
   assert.equal(decryptField(params.get("studyTime")!), "10")
 })
+
+
+test("library doc section reports AES lessonLocation 999 (no studyTime)", async () => {
+  const seen: Array<{ url: string; body?: string }> = []
+  const d = {
+    fetchImpl: async (url: string, init?: RequestInit) => {
+      seen.push({ url, body: init?.body as string | undefined })
+      if (url.includes("start-progress")) {
+        const n = seen.filter((s) => s.url.includes("start-progress")).length
+        return new Response(JSON.stringify({ id: "log-doc", remainingTime: n === 1 ? 10 : 0 }), { status: 200 })
+      }
+      return new Response(JSON.stringify({}), { status: 200 })
+    },
+    token: () => "tok",
+    log: () => {},
+    now: () => 1000000,
+    sections: async () => ({ library: true, sections: [{ sectionId: "s-doc", type: 1 }] }),
+  } as any
+  await runCourse(d, "c-doc")
+  const doc = seen.find((s) => s.url.includes("doc-progress"))
+  assert.ok(doc?.body, "课程库 doc section 应上报 doc-progress")
+  const params = new URLSearchParams(doc!.body!)
+  assert.equal(decryptField(params.get("logId")!), "log-doc")
+  assert.equal(decryptField(params.get("lessonLocation")!), "999")
+  assert.equal(params.get("studyTime"), null, "doc 上报不应带 studyTime")
+  assert.equal(params.get("encrypt"), null, "课程库上报不应有 encrypt")
+})

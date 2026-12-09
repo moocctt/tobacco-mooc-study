@@ -10,6 +10,7 @@ mooc_token*.json
 # 本地环境 / 临时产物
 .workbuddy/
 .playwright-mcp/
+.audit/
 *.log
 
 # 编辑器本地配置

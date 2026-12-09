@@ -419,18 +419,20 @@ def _commit_video(s, log_id, study, loc, total):
         "lessonLocation": int(loc), "resourceTotalTime": int(total), "flush": "false"})
 
 
-def _commit_video_enc(s, log_id, study, loc, total):
-    """课程库课程的 video-progress：全字段 AES-128-ECB + 随机 singleMark。
+def _commit_video_enc(s, log_id, study, loc, total, single_mark=None):
+    """课程库课程的 video-progress：全字段 AES-128-ECB + singleMark 课程级复用。
 
     实测（HAR 解密）：logId/lessonLocation/studyTime/resourceTotalTime/
-    organizationId 均为 AES 密文，singleMark 是随机 UUID 的密文；无 encrypt 字段。
+    organizationId 均为 AES 密文，singleMark 为课程学习会话 UUID 的密文；无 encrypt 字段。
+    singleMark 应与 doc-progress 共用同一课程级值（对齐 main/web/tui/extension），
+    缺省时才随机（独立调用兼容）。
     """
     import uuid as _uuid
     from mooc_api import aes_encrypt as _enc
     return _req(s, "POST", API_VIDEO, data={
         "logId": _enc(log_id), "lessonLocation": _enc(loc), "studyTime": _enc(study),
         "resourceTotalTime": _enc(total), "organizationId": _enc(1),
-        "singleMark": _enc(str(_uuid.uuid4()))})
+        "singleMark": _enc(single_mark or str(_uuid.uuid4()))})
 
 
 def _commit_doc_enc(s, log_id, loc=None, single_mark=None):
@@ -477,7 +479,8 @@ def study_section(s, sec: dict, *, chunk: int, dry_run: bool,
                   parent_id: str | None = None, course_id: str | None = None,
                   depth: int = 0, library: bool = False,
                   stats: dict | None = None,
-                  budget: float | None = None) -> tuple[bool, str]:
+                  budget: float | None = None,
+                  single_mark: str | None = None) -> tuple[bool, str]:
     """把一个小节刷到完成态（finishStatus 2/4）。返回 (成功?, 说明)。
 
     stats 非空时写入本次实际提交的秒数（submitted），供上层做额度闸门。
@@ -521,7 +524,7 @@ def study_section(s, sec: dict, *, chunk: int, dry_run: bool,
         return False, f"[dry-run] 未开始 | {TYPE_NAME.get(stype, stype)}"
 
     total = None
-    session_uuid = str(uuidlib.uuid4()) if library else None   # 贴近前端 state.uuid
+    session_uuid = single_mark or (str(uuidlib.uuid4()) if library else None)   # 课程级复用（上层传入）
     rounds = 0
     sent = 0.0          # 我们真正提交出去的秒数（额度闸门看它）
     accepted = 0.0      # 平台回报已收下的秒数（记账看它）
@@ -580,7 +583,7 @@ def study_section(s, sec: dict, *, chunk: int, dry_run: bool,
         sent += step
         loc = min(total, total - rem + step)
         if stype in MEDIA_TYPES:
-            code, body = (_commit_video_enc(s, log_id, step, loc, total) if library
+            code, body = (_commit_video_enc(s, log_id, step, loc, total, session_uuid) if library
                           else _commit_video(s, log_id, step, loc, total))
         else:
             code, body = (_commit_doc_enc(s, log_id, loc, session_uuid) if library
@@ -623,6 +626,7 @@ def run_course(s, course_id: str, *, chunk: int = 600, dry_run: bool = False,
     det, secs = (open_course_readonly(s, course_id) if dry_run
                  else open_course(s, course_id))
     library = bool(det.get("_library"))
+    single_mark = str(uuidlib.uuid4()) if library else None   # 课程级 singleMark（对齐 main/web/tui/extension）
     say(f"\n===== {title or det.get('name')} =====")
     say(f"小节 {len(secs)} 个 | 已报名 {det.get('register')} | 单档 {chunk}s")
     todo = [x for x in secs if x["finish"] not in DONE_FINISH]
@@ -643,6 +647,7 @@ def run_course(s, course_id: str, *, chunk: int = 600, dry_run: bool = False,
             good, msg = study_section(s, sec, chunk=chunk, dry_run=dry_run,
                                       parent_id=course_id, course_id=course_id,
                                       depth=depth, library=library, stats=st,
+                                      single_mark=single_mark,
                                       budget=None if budget is None else budget - used_sec)
         except QuotaExhausted as exc:
             # 熔断时这门课已提交的秒数也要落 report —— 调用方靠它补记本地账本（审计 中2）

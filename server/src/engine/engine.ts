@@ -1,8 +1,10 @@
 // 学时引擎：与油猴/插件/v0.1 同一套逻辑（任务 → 课程 → 小节 → start-progress 循环上报），
 // 从 lib/engine.js 移植为 TS；差异是 api 层直连平台（server 端跑）。
+import { randomUUID } from 'node:crypto';
 import { API, DONE, MEDIA, NESTED, SKIP, TYPE_NAME } from '../platform/endpoints.js';
 import { platformReq } from '../platform/client.js';
 import { PlatformError } from '../platform/client.js';
+import { encField, ORG_ID_ENC } from '../platform/crypto.js';
 
 type Row = Record<string, unknown>;
 const asRow = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
@@ -34,6 +36,7 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
   token: string; config?: EngineConfig; log?: (msg: string) => void;
 }) {
   const state = { running: false, stopFlag: false, course: '', section: '', round: 0, submitted: 0, totalSubmitted: 0 };
+  const libraryUuids = new Map<string, string>(); // 课程库 per-course singleMark（复用，对齐前端 state.uuid）
 
   async function req(method: 'GET' | 'POST', path: string, opts: { params?: Row; data?: Row } = {}) {
     const { status, body } = await platformReq(token, method, path, opts);
@@ -220,15 +223,34 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
 
       const step = Math.min(step0, rem, API.MAX_STEP);
       const isMedia = MEDIA.has(sec.type);
+      const libUuid = library ? (libraryUuids.get(courseId) ?? libraryUuids.set(courseId, randomUUID()).get(courseId)!) : null;
+      // 课程库课程（clientType=0）：全字段 AES-128-ECB，无 encrypt/flush（逆向 analysis.md §7.1）；
+      // 我的课程（clientType=1）：明文 encrypt=false + flush 终报。
       const [code, body] = isMedia
-        ? await req('POST', API.VIDEO, { data: {
-            encrypt: 'false', logId,
-            studyTime: Math.trunc(step),
-            lessonLocation: Math.trunc(Math.min(total, total - rem + step)),
-            resourceTotalTime: Math.trunc(total),
-            flush: 'false',
-          } })
-        : await req('POST', API.DOC, { data: { encrypt: 'false', logId, lessonLocation: 999 } });
+        ? await req('POST', API.VIDEO, { data: library
+            ? {
+                logId: encField(logId),
+                studyTime: encField(String(Math.trunc(step))),
+                lessonLocation: encField(String(Math.trunc(Math.min(total, total - rem + step)))),
+                resourceTotalTime: encField(String(Math.trunc(total))),
+                organizationId: ORG_ID_ENC,
+                singleMark: encField(libUuid!),
+              }
+            : {
+                encrypt: 'false', logId,
+                studyTime: Math.trunc(step),
+                lessonLocation: Math.trunc(Math.min(total, total - rem + step)),
+                resourceTotalTime: Math.trunc(total),
+                flush: 'false',
+              } })
+        : await req('POST', API.DOC, { data: library
+            ? {
+                logId: encField(logId),
+                lessonLocation: encField('999'),
+                organizationId: ORG_ID_ENC,
+                singleMark: encField(libUuid!),
+              }
+            : { encrypt: 'false', logId, lessonLocation: 999 } });
 
       if (code !== 200) {
         const errCode = body && !Array.isArray(body) ? Number((body as Row).errorCode) : NaN;

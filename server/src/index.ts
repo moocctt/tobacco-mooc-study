@@ -17,7 +17,7 @@ async function sweepDanglingRuns(): Promise<void> {
   await prisma.engineRun.updateMany({
     where: { endedAt: null, reason: 'running' },
     data: { endedAt: new Date(), reason: 'error' },
-  }).catch((e) => console.error('[server] 悬挂运行行清扫失败:', e));
+  }).catch((e: unknown) => console.error('[server] 悬挂运行行清扫失败:', e));
 }
 // 清扫完成后才启动调度器: 避免清扫的 updateMany 与首笔定时运行竞态（审计 P2-3）
 sweepDanglingRuns().then(() => startScheduler());

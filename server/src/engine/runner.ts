@@ -1,13 +1,15 @@
 // 每用户引擎实例管理：进程内运行，日志环形缓冲，重启即清空（引擎本来就是短任务）。
 import { createEngine } from './engine.js';
 import { PlatformError } from '../platform/client.js';
-import { platformToken, setEngineRunningCheck } from '../auth/routes.js';
+import { platformToken, setEngineRunningCheck, setLogoutHook } from '../auth/routes.js';
 import { prisma } from '../db.js';
 
 const LOG_LIMIT = 500;
 
 // 引擎持有 token 快照: 运行期间 platformToken 不做 TTL 失效（中途重登=顶号→401 全局终止）
 setEngineRunningCheck((userId) => runStatus(userId).running);
+// 登出时停该用户引擎（审计 P2-8）：避免登出后引擎继续用旧 token 刷课/顶号
+setLogoutHook((userId) => { stopRun(userId); });
 
 interface RunState {
   engine: ReturnType<typeof createEngine> | null;

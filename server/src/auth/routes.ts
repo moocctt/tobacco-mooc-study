@@ -2,7 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { PlatformError, platformLogin } from '../platform/client.js';
-import { sealSecret, openSecret } from '../platform/crypto.js';
+import { sealSecret, openSecret, sha256 } from '../platform/crypto.js';
 import { createSession, destroySession, hashPassword, requireAuth, verifyPassword } from './session.js';
 
 export const authRouter = Router();
@@ -45,7 +45,22 @@ authRouter.post('/login', asyncH(async (req, res) => {
   res.json({ id: user.id, username: user.username });
 }));
 
-authRouter.post('/logout', asyncH(destroySession), (_req, res) => { res.json({ ok: true }); });
+let _onLogout: (userId: string) => void = () => {};
+/** runner 注入: 登出时停掉该用户的引擎，避免登出后继续刷课/顶号（审计 P2-8） */
+export function setLogoutHook(fn: (userId: string) => void): void { _onLogout = fn; }
+
+/** 登出清理：停引擎 + 丢弃平台 token 缓存（两段都要按 userId 定位） */
+export async function logoutCleanup(token: string | undefined): Promise<void> {
+  if (!token) return;
+  const s = await prisma.session.findUnique({ where: { id: sha256(token) } });
+  if (s) { invalidateToken(s.userId); _onLogout(s.userId); }
+}
+
+authRouter.post('/logout', asyncH(async (req, res) => {
+  await logoutCleanup(req.cookies?.['session'] as string | undefined);
+  await destroySession(req, res);
+  res.json({ ok: true });
+}));
 
 authRouter.get('/me', requireAuth, (req, res) => { res.json({ id: req.user!.id, username: req.user!.username }); });
 

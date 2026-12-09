@@ -28,6 +28,7 @@ vi.mock('../src/auth/routes.js', () => ({
   platformToken: vi.fn(),
   withPlatform: (_userId: string, fn: (t: string) => unknown) => fn('tok'),
   setEngineRunningCheck: (_fn: (userId: string) => boolean) => {},   // S-13: runner 模块顶层注册
+  setLogoutHook: (_fn: (userId: string) => void) => {},              // P2-8: runner 模块顶层注册
 }));
 vi.mock('../src/platform/client.js', () => ({
   platformReq: mocks.platformReq,

@@ -1,5 +1,9 @@
 # 烟草网络学院 · 学习助手（web 版）
 
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="烟草网络学院学习助手 web 版主视觉：Docker 部署、多账号绑定、学时账单与 26 周热力图">
+</p>
+
 多用户 Web 版：注册站点账号 → 绑定烟草网络学院账号 → 学习任务自动跑。
 功能上对齐 [extension 分支](../../extension)，对齐清单见
 [docs/ALIGNMENT.md](./docs/ALIGNMENT.md)。

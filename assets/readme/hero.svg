@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="100%" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">
+  <rect width="1200" height="440" fill="#0B1118"/>
+  <rect x="0" y="0" width="1200" height="4" fill="#1F7A46"/>
+
+  <!-- 标题 -->
+  <text x="56" y="118" font-size="46" font-weight="700" fill="#E8EEF6">烟草网络学院 · 学习助手</text>
+  <text x="56" y="162" font-size="21" fill="#A8B6C8">多用户 Web 版：注册站点账号，绑定学院账号，学习任务自动跑。</text>
+  <text x="56" y="192" font-size="21" fill="#A8B6C8">Docker 一键部署，多账号并行，学时账单与热力图一目了然。</text>
+
+  <!-- 右侧特性面板 -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <rect x="740" y="88" width="404" height="250" rx="12" fill="#111A24" stroke="#1F7A46" stroke-width="1.5"/>
+    <text x="764" y="122" font-size="16" fill="#6FD39B">$ docker compose up -d</text>
+    <text x="764" y="150" font-size="14" fill="#7A8A9E">app:8080 · nginx:80 · postgres</text>
+    <line x1="764" y1="166" x2="1120" y2="166" stroke="#1F7A46" stroke-width="1"/>
+    <text x="764" y="196" font-size="14" fill="#A8B6C8">注册站点账号 → 绑定学院账号</text>
+    <text x="764" y="222" font-size="14" fill="#A8B6C8">学时账单：网络自学 / 集中培训</text>
+    <text x="764" y="248" font-size="14" fill="#A8B6C8">学习任务：单门刷 / 全部跑</text>
+    <text x="764" y="274" font-size="14" fill="#A8B6C8">26 周学时热力图（GitHub 风格）</text>
+    <text x="764" y="300" font-size="14" fill="#A8B6C8">课程库：12 类内容检索</text>
+    <text x="764" y="326" font-size="13" fill="#F2A66B">▲ AES-256-GCM 加密落库 · token 仅驻留内存</text>
+  </g>
+
+  <!-- 底部技术栈 -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <text x="56" y="300" font-size="14" fill="#6FD39B">Vite · React · TypeScript · Express · Prisma</text>
+    <text x="56" y="326" font-size="14" fill="#7A8A9E">SQLite（开发） / PostgreSQL（生产） · Docker Compose</text>
+  </g>
+
+  <!-- 免责 -->
+  <text x="56" y="404" font-size="13" fill="#7A8A9E">非官方工具，仅供学习进度管理，使用风险自担。</text>
+</svg>

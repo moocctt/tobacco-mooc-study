@@ -11,7 +11,7 @@ export function createWebGateway(): StudyGateway {
   return {
     async hoursSelf() { return hours },
     async allViewItems() { return rows },
-    async sections() { return { sections: [], register: false, versionId: "" } },
+    async sections() { return { sections: [], register: false, versionId: "", library: false } },
     async runCourse() { return { ok: true, rounds: 1, submitted: 90 } },
     async runTodo() { return { ok: 1, total: 1 } },
     async runHours() { return [{ bid: "b1" as CourseId }] },

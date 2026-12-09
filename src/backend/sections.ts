@@ -54,7 +54,7 @@ async function fetchLibrarySections(deps: HttpDeps, courseId: string): Promise<F
         finish: 0,
         rate: 0,
         studied: 0,
-      })
+      } as SectionRow)
     }
   }
   return { sections, register: false, versionId: "", library: true }

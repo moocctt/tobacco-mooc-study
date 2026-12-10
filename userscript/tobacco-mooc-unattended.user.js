@@ -34,10 +34,12 @@
       return s;
     }
     function bearerHeaderToken(v) {
-      const m = /^Bearer\s+(.+)$/i.exec(String(v || "").trim());
+      // 平台授权头是 `Bearer__<token>`（双下划线，单空格会 401），但页面也可能发标准
+      // `Bearer <token>`；两种都接受，统一归一化成平台要的双下划线形式再发出去。
+      const m = /^Bearer(?:_+|\s+)(.+)$/i.exec(String(v || "").trim());
       if (!m) return "";
       const cred = usableCredential(m[1]);
-      return cred ? `Bearer ${cred}` : "";
+      return cred ? `Bearer__${cred}` : "";
     }
     function setToken(v, origin = "manual") {
       const next = origin === "hook" ? bearerHeaderToken(v) : (typeof v === "string" ? v.trim() : "");

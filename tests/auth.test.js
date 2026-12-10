@@ -162,7 +162,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   }
   check("F waitToken 超时抛 auth 错误", errF && errF.auth === true && /未捕获到令牌/.test(errF.message));
 
-  // G: 主路径——挂钩 XHR/fetch 从页面请求里截 Authorization
+  // G: 主路径——挂钩 XHR/fetch 从页面请求里截 Authorization，并归一化成平台要的 Bearer__ 形式
   const hunterG = makeMod().createTokenHunter({ log: () => {}, storage: storageWith(null) });
   let recorded = null;
   function FakeXHR() {}
@@ -174,10 +174,14 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
     fetch: () => Promise.resolve({ ok: true }),
   };
   hunterG.installHooks({ win: fakeWin, XMLHttpRequest: FakeXHR, fetch: fakeWin.fetch });
-  new FakeXHR().setRequestHeader("authorization", "Bearer from-xhr");
-  check("G XHR 钩子截到令牌", hunterG.getToken() === "Bearer from-xhr", String(hunterG.getToken()));
-  await fakeWin.fetch("/x", { headers: { Authorization: "Bearer from-fetch" } });
-  check("G fetch 钩子截到令牌", hunterG.getToken() === "Bearer from-fetch", String(hunterG.getToken()));
+  // 平台真实形态：双下划线前缀（单空格会 401，见 README「Bearer__ 双下划线」）
+  new FakeXHR().setRequestHeader("authorization", "Bearer__from-xhr");
+  check("G XHR 钩子截到平台真实 Bearer__ 令牌", hunterG.getToken() === "Bearer__from-xhr", String(hunterG.getToken()));
+  // 页面若发标准单空格形式，也接受，但重发时必须是双下划线
+  new FakeXHR().setRequestHeader("authorization", "Bearer from-xhr-space");
+  check("G 单空格 Bearer 归一化为 Bearer__", hunterG.getToken() === "Bearer__from-xhr-space", String(hunterG.getToken()));
+  await fakeWin.fetch("/x", { headers: { Authorization: "Bearer__from-fetch" } });
+  check("G fetch 钩子截到令牌", hunterG.getToken() === "Bearer__from-fetch", String(hunterG.getToken()));
   check("G 原始 setRequestHeader 仍被调用", recorded && recorded[0] === "authorization");
 
   // H: 页面钩子里截到的新令牌不能被 localStorage 里的旧令牌降级；也不会拿旧令牌去重试
@@ -205,7 +209,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   } catch (e) {
     errH = e;
   }
-  check("H 钩子新令牌不被 localStorage 降级", hunterH.getToken() === "Bearer hook-fresh", String(hunterH.getToken()));
+  check("H 钩子新令牌不被 localStorage 降级", hunterH.getToken() === "Bearer__hook-fresh", String(hunterH.getToken()));
   check("H 钩子令牌鉴权失败只请求一次就抛 auth", callsH === 1 && errH && errH.auth === true, JSON.stringify({ callsH, err: errH && errH.message }));
 
   // I: localStorage 里的占位 access_token 不能让面板误以为已登录
@@ -233,7 +237,7 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
     XMLHttpRequest: PlaceholderXHR,
     fetch: () => Promise.resolve({ ok: true }),
   });
-  for (const header of ["Bearer", "Bearer ", "Bearer null", "Bearer undefined", "Bearer NaN", "Bearer placeholder"]) {
+  for (const header of ["Bearer", "Bearer ", "Bearer null", "Bearer undefined", "Bearer NaN", "Bearer placeholder", "Bearer__", "Bearer__null", "Bearer__placeholder"]) {
     new PlaceholderXHR().setRequestHeader("authorization", header);
   }
   check(

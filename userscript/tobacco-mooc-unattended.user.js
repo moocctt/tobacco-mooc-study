@@ -1886,6 +1886,11 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
           if (r && r.ok && !state.stopFlag) {
             panel.log("↻ 2 秒后自动刷新，更新进度…");
             setTimeout(() => location.reload(), 2e3);
+          } else if (r && r.pending && !r.quotaHit && !r.creditHit && !state.stopFlag) {
+            // 小节已跑完但课程/专题/班级层尚未汇总（runAll 返回 pending）。
+            // 之前只 promise“稍后刷新复核”却从不安排刷新，页面停在 100%。
+            panel.log("↻ 30 秒后自动刷新，复核汇总状态…");
+            setTimeout(() => location.reload(), 3e4);
           } else if (r && r.authFailed) {
             panel.log("✗ 登录已过期，已停止（请手动刷新）");
           }

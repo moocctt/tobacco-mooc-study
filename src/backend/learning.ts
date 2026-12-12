@@ -104,17 +104,21 @@ export async function runCourse(deps: LearningDeps, courseId: string, type = 6):
   return { ok: true, rounds, submitted }
 }
 
-export async function runTodo(deps: LearningDeps, courses: string[]): Promise<{ ok: number; total: number }> {
+export async function runTodo(deps: LearningDeps, courses: string[]): Promise<{ ok: number; total: number; failed: number }> {
   let ok = 0
+  const failures: string[] = []
   for (const course of courses) {
     try {
-      const result = await runCourse(deps, course)
-      if (result.ok) ok += 1
+      await runCourse(deps, course)
+      ok += 1 // runCourse 正常返回即视为已处理；真出问题会抛错进下面的 catch
     } catch (error) {
+      // 配额耗尽只能中止整批（后面的课也没配额）；其余错误逐门记下继续，不静默吞掉
       if (error instanceof QuotaExhausted) throw error
+      failures.push(course)
+      deps.log?.(`课程 ${course.slice(0, 8)} 失败：${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  return { ok, total: courses.length }
+  return { ok, total: courses.length, failed: failures.length }
 }
 
 export async function runHours(deps: LearningDeps, target: string, courses: Array<{ bid: string; hours: number }>): Promise<Array<{ bid: string }>> {

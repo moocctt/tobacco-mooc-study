@@ -279,3 +279,26 @@ test("coverage: logs action maps non-empty rows", async () => {
   await runAction({ state, gateway, redraw: () => {} }, "logs")
   assert.equal(state.overlay.kind === "logs" && state.overlay.lines.length > 0, true)
 })
+
+test("完成全部：有失败时如实回报，不显示「全部任务已处理」", async () => {
+  const state = createInitialState()
+  const gateway = fakeGateway() as any
+  gateway.runTodo = async () => ({ ok: 1, total: 3, failed: 2 })
+  const deps = { state, gateway, redraw: () => {} }
+  state.overlay = { kind: "confirm", message: "", intent: "study-all" }
+  await runAction(deps, "confirm-yes")
+  const last = state.logs.at(-1) ?? ""
+  assert.ok(last.includes("完成 1/3"), `日志应如实回报进度，实际：${last}`)
+  assert.ok(last.includes("2 门未完成"), `日志应点名失败门数，实际：${last}`)
+  assert.ok(!last.includes("全部任务已处理"))
+})
+
+test("完成全部：零失败时仍显示全部已处理", async () => {
+  const state = createInitialState()
+  const gateway = fakeGateway() as any
+  gateway.runTodo = async () => ({ ok: 2, total: 2, failed: 0 })
+  const deps = { state, gateway, redraw: () => {} }
+  state.overlay = { kind: "confirm", message: "", intent: "study-all" }
+  await runAction(deps, "confirm-yes")
+  assert.equal(state.logs.at(-1), "全部任务已处理")
+})

@@ -8,6 +8,8 @@ export interface HttpDeps {
   fetchImpl: typeof fetch
   token: () => string
   refresh?: () => Promise<string>
+  /** 进行中的刷新：并发 401 共用一个 Promise，避免多次重登互相顶号（平台单会话） */
+  refreshing?: Promise<string>
 }
 
 const AUTH_CODES = new Set([90901, 90902])
@@ -29,7 +31,9 @@ export async function apiFetch(deps: HttpDeps, path: string, init: RequestInit =
   const response = await deps.fetchImpl(`${ORIGIN}${path}`, { ...init, headers })
   const authError = response.status === 401 || await authCodeInBody(response)
   if (authError && !retried && deps.refresh) {
-    await deps.refresh()
+    // 单飞：同一轮并发请求只重登一次，其余请求等这一次刷新结果
+    deps.refreshing ??= deps.refresh().finally(() => { deps.refreshing = undefined })
+    await deps.refreshing
     return apiFetch(deps, path, init, true)
   }
   return response

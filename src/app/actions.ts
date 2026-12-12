@@ -95,8 +95,10 @@ export async function runAction(deps: ActionDeps, action: string, key?: Key): Pr
       state.activity = { kind: "op", label: "完成全部" }
       try {
         await guarded(deps, "完成全部", async () => {
-          await gateway.runTodo({ mode: state.mode, dryRun: state.dryRun })
-          log(state, "全部任务已处理")
+          const r = await gateway.runTodo({ mode: state.mode, dryRun: state.dryRun })
+          // 如实回报：全失败时不能显示「全部任务已处理」（runTodo 曾静默吞掉逐门错误）
+          if (r.failed) log(state, `完成 ${r.ok}/${r.total}，${r.failed} 门未完成`)
+          else log(state, "全部任务已处理")
         })
       } finally {
         state.activity = { kind: "idle" }

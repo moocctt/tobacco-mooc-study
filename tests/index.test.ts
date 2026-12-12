@@ -92,6 +92,6 @@ test("gateway run methods delegate to learning engine", async () => {
   }
   const gateway = createStudyGateway(d)
   assert.equal((await gateway.runCourse("a" as any)).ok, true)
-  assert.deepEqual(await gateway.runTodo(), { ok: 1, total: 1 })
+  assert.deepEqual(await gateway.runTodo(), { ok: 1, total: 1, failed: 0 })
   assert.equal((await gateway.runHours("5")).length, 1)
 })

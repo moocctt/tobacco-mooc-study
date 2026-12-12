@@ -9,11 +9,6 @@ export function encField(v: string): string {
   return Buffer.concat([c.update(v, 'utf8'), c.final()]).toString('base64');
 }
 
-export function decryptField(v: string): string {
-  const d = createDecipheriv('aes-128-ecb', KEY, null);
-  return Buffer.concat([d.update(Buffer.from(v, 'base64')), d.final()]).toString('utf8');
-}
-
 /** 本地平台密码二次加密（AES-256-GCM），密钥来自 PLATFORM_ENC_KEY；格式 iv.authTag.ciphertext (base64) */
 export function sealSecret(plain: string, keyHex: string): string {
   const key = Buffer.from(keyHex, 'hex');

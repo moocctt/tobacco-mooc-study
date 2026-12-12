@@ -1,7 +1,6 @@
 // 平台 HTTP 客户端：https 直连 + 每用户令牌缓存 + 401 自动重登一次。
 import { request, Agent } from 'node:https';
-import { encField, fingerprintFor, HASH_KEY } from './crypto.js';
-export interface PlatformBound { username: string; company: string }
+import { encField, fingerprintFor } from './crypto.js';
 
 const ORIGIN = 'https://mooc.ctt.cn';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -133,10 +132,3 @@ export async function platformLogin(username: string, password: string, company:
   return token;
 }
 
-/** 用站点自己的二维码接口没意义——平台 App 扫码返回的令牌格式一致，这里提供 hashKey 供前端展示说明 */
-export const oauthKey = HASH_KEY;
-
-/** 平台绑定信息视图 */
-export function boundOf(user: { platformUsername: string | null; platformCompany: string }): PlatformBound | null {
-  return user.platformUsername ? { username: user.platformUsername, company: user.platformCompany } : null;
-}

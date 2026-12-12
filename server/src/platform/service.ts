@@ -1,10 +1,8 @@
 // 平台数据服务：在 platformReq 之上提供业务查询（与 v0.1 lib/api.js 对齐）。
 import { PlatformError, platformReq } from './client.js';
 import { API, LIBRARY_TYPES, SEARCH_TYPE, type LibrarySpec } from './endpoints.js';
+import { asRow, num, type Row } from '../util/coerce.js';
 
-type Row = Record<string, unknown>;
-const num = (v: unknown) => Number(v) || 0;
-const asRow = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
 
 export async function search(token: string, keyword: string, kind = 'course', page = 1) {
   const kw = keyword.trim();

@@ -51,6 +51,7 @@ let baseUrl: string;
 
 beforeEach(async () => {
   app = express();
+  app.use(express.json());   // 生产 app.ts 也装了 body 解析；没有它 req.body 恒为 {}，PUT 用例会全成空转
   app.use('/api', apiRouter);
   const server = app.listen(0);
   await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -96,5 +97,48 @@ describe('GET /api/engine/runs 的 limit NaN 兜底', () => {
   it('limit=7：原样透传', async () => {
     await fetch(`${baseUrl}/api/engine/runs?limit=7`);
     expect(takeOf()).toBe(7);
+  });
+});
+
+describe('PUT /api/engine/schedule 的 enabled 收窄', () => {
+  const put = (body: unknown) => fetch(`${baseUrl}/api/engine/schedule`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const enabledOf = () => mocks.scheduleUpsert.mock.calls.at(-1)?.[0]?.update?.enabled
+    ?? mocks.scheduleUpsert.mock.calls.at(-1)?.[0]?.create?.enabled;
+
+  it('"false" 字符串：必须存 false（Boolean("false") === true 会误开关排程）', async () => {
+    const res = await put({ enabled: 'false' });
+    expect(res.status).toBe(200);
+    expect(enabledOf()).toBe(false);
+    expect((await res.json()).enabled).toBe(false);
+  });
+
+  it('"0" / "off" / "no"：同样按关处理', async () => {
+    for (const v of ['0', 'off', 'no', 'FALSE']) {
+      await put({ enabled: v });
+      expect(enabledOf(), `enabled=${v}`).toBe(false);
+    }
+  });
+
+  it('"1" / "true"：按开处理', async () => {
+    for (const v of ['1', 'true', 'on', 'yes']) {
+      await put({ enabled: v });
+      expect(enabledOf(), `enabled=${v}`).toBe(true);
+    }
+  });
+
+  it('缺 enabled：沿用旧值（不因为 PUT 了 hour 就把开关关掉）', async () => {
+    mocks.scheduleFindUnique.mockResolvedValue({ enabled: true, hour: 9, minute: 0, lastRunDay: null });
+    await put({ hour: 21 });
+    expect(enabledOf()).toBe(true);
+  });
+
+  it('认不得的值：400 且不落库（别把 "maybe" 悄悄当成开）', async () => {
+    const res = await put({ enabled: 'maybe' });
+    expect(res.status).toBe(400);
+    expect(mocks.scheduleUpsert).not.toHaveBeenCalled();
   });
 });

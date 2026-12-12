@@ -1,13 +1,11 @@
 // 每用户定时引擎：每天到点自动 startRun（当天只补跑一次，错过 30 分钟内仍补）。
 import { prisma } from '../db.js';
 import { startRun, runStatus } from './runner.js';
+import { dayKey } from '../util/coerce.js';
 
 const TICK_MS = 60_000;
 // 错过触发点多久内仍补跑（服务重启 / 卡顿兜底）
 const GRACE_MIN = 30;
-
-const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 let timer: NodeJS.Timeout | null = null;
 

@@ -5,12 +5,10 @@ import { API, DONE, MEDIA, NESTED, SKIP, TYPE_NAME } from '../platform/endpoints
 import { platformReq } from '../platform/client.js';
 import { PlatformError } from '../platform/client.js';
 import { encField, ORG_ID_ENC } from '../platform/crypto.js';
+import { asRow, num, type Row } from '../util/coerce.js';
 
-type Row = Record<string, unknown>;
-const asRow = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const num = (v: unknown) => Number(v) || 0;
 
 class QuotaExhausted extends Error {}
 

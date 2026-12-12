@@ -6,6 +6,7 @@ import { platformReq, PlatformError } from '../platform/client.js';
 import { API, DONE } from '../platform/endpoints.js';
 import { startRun, stopRun, runStatus } from '../engine/runner.js';
 import { prisma } from '../db.js';
+import { dayKey, toBool } from '../util/coerce.js';
 
 export const apiRouter = Router();
 
@@ -50,8 +51,6 @@ function sendErr(res: import('express').Response, e: unknown): void {
   // 平台内部错误细节不回传客户端（生产环境）
   res.status(502).json({ message: process.env.NODE_ENV === 'production' ? '上游服务暂不可用' : detail });
 }
-const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** 学时账单双轨 + 达标预测（按近 4 周周均速推算自学轨达标日期） */
 apiRouter.get('/hours', async (req, res) => {
@@ -254,9 +253,14 @@ apiRouter.get('/engine/schedule', async (req, res) => {
   } catch (e) { sendErr(res, e); }
 });
 apiRouter.put('/engine/schedule', asyncH(async (req, res) => {
-  const b = (req.body ?? {}) as { enabled?: boolean; hour?: number; minute?: number };
+  const b = (req.body ?? {}) as { enabled?: unknown; hour?: number; minute?: number };
   const prev = await prisma.engineSchedule.findUnique({ where: { userId: req.user!.id } });
-  const enabled = b.enabled === undefined ? (prev?.enabled ?? false) : Boolean(b.enabled);
+  // 前端可能把开关序列化成 "false"/0：Boolean("false") 是 true，关排程反而会打开它
+  const parsedEnabled = b.enabled === undefined ? undefined : toBool(b.enabled);
+  if (b.enabled !== undefined && parsedEnabled === undefined) {
+    res.status(400).json({ message: 'enabled 需为布尔（true/false/1/0）' }); return;
+  }
+  const enabled = parsedEnabled ?? prev?.enabled ?? false;
   const hour = b.hour === undefined ? (prev?.hour ?? 9) : Number(b.hour);
   const minute = b.minute === undefined ? (prev?.minute ?? 0) : Number(b.minute);
   if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) {

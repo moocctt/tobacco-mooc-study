@@ -18,6 +18,7 @@
 | [unpack.md](unpack.md) | APK 解包步骤、产物结构、关键 JS 文件索引 |
 | [analysis.md](analysis.md) | 协议全貌：登录、拦截器、学习上报、心跳 WS、反作弊校验 |
 | [credential-and-completion-findings.md](credential-and-completion-findings.md) | 账密换票 `90105` 根因、课程层结算与班级详情路由修复、MuMu/REA 状态 |
+| [../reverse/LOGIN_RETEST_20261212.md](../reverse/LOGIN_RETEST_20261212.md) | 登录换票复测记录：锁号事故复盘、`90105` 临时状态定论、save_cookie 注入页面级未生效待解 |
 
 ## 阅读顺序
 

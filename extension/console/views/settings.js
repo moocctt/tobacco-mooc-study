@@ -74,7 +74,11 @@ function renderAccounts(host, s) {
           : '',
         button('danger', {
           class: 'icon-only', title: '移除账号',
-          onclick: () => confirmAction('移除账号', `从本会话移除 ${name}？`, '移除', () => { void removeAccount(a.key); }),
+          onclick: () => confirmAction('移除账号', `从本会话移除 ${name}？`, '移除', () => {
+            // removeAccount 本地必定清干净、服务端失败会 rethrow：这里必须接住，
+            // 否则 void 变成未处理 rejection（无提示、列表不刷新）
+            removeAccount(a.key).catch((e) => toast(`已清除本机凭据，服务端删除失败：${e && e.message ? e.message : e}`, 'err'));
+          }),
         }, icon('trash', 'ic14')),
       ),
     ));

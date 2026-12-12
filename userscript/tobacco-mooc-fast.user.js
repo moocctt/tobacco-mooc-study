@@ -163,6 +163,8 @@
     CLASS_COURSES: "/api/v1/training/student/class-course/activity-list",
     CLASS_ACTIVITIES: "/api/v1/training/student/class-activity/activity-list",
     CLASS_STATUS: "/api/v1/training/student/class-student/front/center-page",
+    COUNT_COURSE_INFO: "/api/v1/training/student/class-course/count-course-info",
+    EXAM_BASIC: "/api/v1/exam/exam/basic-by-ids",
     MAX_STEP: 90
     // 单步上报上限（实测 ≥120s 会被平台静默丢弃）
   };
@@ -468,6 +470,49 @@
       } catch {
         return 0;
       }
+    }
+    // 班级结业不只看课程：必修考试/活动未通过时，课程全学完也不会结业（“视频显示复习但专题未完成”特征）
+    async function classGap(classId) {
+      const gap = { reqDone: null, reqTotal: null, pendings: [] };
+      try {
+        const [code, body] = await api2.req("GET", API.COUNT_COURSE_INFO, { params: { classId } });
+        if (code === 200 && body && !body.errorCode) {
+          gap.reqDone = Number(body.requiredCompleteCount) || 0;
+          gap.reqTotal = Number(body.requiredCount) || 0;
+        }
+      } catch (e) { if (e && e.auth) throw e; }
+      const seenExams = new Set();
+      try {
+        const [code, body] = await api2.req("GET", API.CLASS_ACTIVITIES, { params: { classId, flag: 2, page: 1, pageSize: 200 } });
+        if (code === 200 && body) {
+          for (const it of body.items || []) for (const sec of it.activitySections || []) {
+            const fin = Number(sec.classStudentSectionProgress && sec.classStudentSectionProgress.finishStatus) || 0;
+            if (!DONE.has(fin)) {
+              gap.pendings.push(`${sec.businessType === 1 ? "考试" : "活动"}《${String(sec.name || "").slice(0, 16)}》`);
+              if (sec.businessId) seenExams.add(String(sec.businessId));
+            }
+          }
+        }
+      } catch (e) { if (e && e.auth) throw e; }
+      try {
+        const [code, body] = await api2.req("GET", API.CLASS_ACTIVITIES, { params: { classId, flag: 1, page: 1, pageSize: 200 } });
+        const ids = [];
+        if (code === 200 && body) for (const it of body.items || []) {
+          if (it.businessId && !seenExams.has(String(it.businessId))) { seenExams.add(String(it.businessId)); ids.push(it.businessId); }
+        }
+        if (ids.length) {
+          const [c2, b2] = await api2.req("GET", API.EXAM_BASIC, { params: { ids: ids.join(",") } });
+          if (c2 === 200 && b2) for (const ex of (Array.isArray(b2) ? b2 : b2.items || [])) {
+            if (!ex.examRecord) gap.pendings.push(`考试《${String(ex.name || "").slice(0, 16)}》`);
+          }
+        }
+      } catch (e) { if (e && e.auth) throw e; }
+      return gap;
+    }
+    function logClassGap(gap) {
+      if (!gap) return;
+      if (gap.reqTotal !== null && gap.reqDone === gap.reqTotal) log(`🎯 班级必修课程 ${gap.reqDone}/${gap.reqTotal} 已全部完成`);
+      if (gap.pendings.length) log(`🔒 结业还差 ${gap.pendings.length} 项考试/活动：${gap.pendings.join("、")}；不代处理，需本人完成`);
     }
     async function undoneTasks() {
       const all = [];
@@ -957,6 +1002,7 @@
             const liveN = await classActivities(classId);
             const cids = await classCourses(classId);
             log(`\u73ED\u7EA7\u300C${String(classId).slice(0, 8)}\u2026\u300D\u5C55\u5F00\u4E3A\u5728\u7EBF\u8BFE\u7A0B ${cids.length} \u95E8${liveN ? `, \u76F4\u64AD/\u6D3B\u52A8 ${liveN} \u573A\u9700\u6309\u65F6\u53C2\u52A0, \u4E0D\u4EE3\u5904\u7406` : ""}`);
+            logClassGap(await classGap(classId));
             state2.prog.coursesTotal = cids.length;
             ui();
             if (!cids.length) log("\u73ED\u7EA7\u6CA1\u6709\u5728\u7EBF\u8BFE\u7A0B");
@@ -1034,6 +1080,7 @@
             const liveN = await classActivities(t.businessId);
             const cids = await classCourses(t.businessId);
             log(`班级「${String(t.name || "").slice(0, 20)}」展开为在线课程 ${cids.length} 门${liveN ? `, 直播/活动 ${liveN} 场需按时参加, 不代处理` : ""}`);
+            logClassGap(await classGap(t.businessId));
             for (const cid of cids) targets.push({ businessId: cid, name: t.name });
           }
           const seenBid = new Set();

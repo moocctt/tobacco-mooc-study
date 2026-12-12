@@ -21,7 +21,7 @@ function makeMod(win = {}) {
     head: { appendChild: () => {} },
     querySelector: () => null,
   };
-  const body = `"use strict";\nreturn (() => {\n${block}\nreturn { createTokenHunter, API, ORIGIN };\n})();`;
+  const body = `"use strict";\nreturn (() => {\n${block}\nreturn { createTokenHunter, createApi, API, ORIGIN };\n})();`;
   const fn = new Function("gm", "myFetch", "window", "document", "localStorage", "XMLHttpRequest", body);
   return fn(g, win.fetch, win, doc, win.localStorage || { getItem: () => null }, function () {});
 }
@@ -94,11 +94,53 @@ const check = (name, cond, extra) => results.push([name, !!cond, extra]);
   if (dead6 && cur6 && cur6.access_token === dead6.access_token) stR6.removeItem("token");
   check("R6 异令牌不被误清", stR6.getItem("token") !== null);
 
+  // R7-R9: 探测请求本身必须带真实参数——平台对缺参数的任务请求一律回 422 "Invalid input"
+  // （与登录态无关），旧实现把 422 当成功，于是未登录也报「登录已验证」，且永远发现不了死令牌。
+  const verifySlice = (() => {
+    const vA = src.indexOf("  async function verifyStoredLogin()");
+    const vE = src.indexOf("\n  }", src.indexOf("panel.ui();", vA)) + 4;
+    return src.slice(vA + 2, vE);
+  })();
+  function makeVerify(fetchImpl) {
+    const logs = [];
+    const st = makeStorage({});
+    const mod = makeMod({ localStorage: st });
+    // hunter 的 log 在成品脚本里就是面板日志（clearToken 的原因走这条），测试同样接到 logs 才能断言
+    const hunter = mod.createTokenHunter({ log: (m) => logs.push(String(m)), storage: st });
+    hunter.setToken("Bearer__abc123");
+    const panel = { log: (m) => logs.push(String(m)), ui: () => {} };
+    const loc = { hash: "#/home", reload: () => logs.push("[reload]") };
+    const fn = new Function("hunter", "createApi", "API", "panel", "location", "localStorage", "isAuthPage", "hunterRef",
+      verifySlice + "\n; return verifyStoredLogin;");
+    const run = async () => {
+      const api = (o) => mod.createApi({ ...o, fetchImpl });
+      await fn(hunter, api, mod.API, panel, loc, st, () => false, hunter)();
+      return { logs, st, hunter };
+    };
+    return run;
+  }
+  const resp = (status, body) => ({ status, text: async () => JSON.stringify(body) });
+  let seenUrl = "";
+  const r7 = await makeVerify((u) => { seenUrl = String(u); return resp(422, { errorCode: 900000, message: "Invalid input." }); })();
+  check("R7 探测请求带 page/pageSize 等真实参数", /[?&]pageSize=1(&|$)/.test(seenUrl) && /[?&]filterAuthExam=1(&|$)/.test(seenUrl), seenUrl);
+  check("R7 422 不得报「登录已验证」", !r7.logs.some((l) => l.includes("登录已验证")), r7.logs.join(" | "));
+  check("R7 422 说明校验未通过", r7.logs.some((l) => l.includes("登录校验未通过（HTTP 422）")), r7.logs.join(" | "));
+  check("R7 422 不改动 localStorage", r7.st.getItem("token") === null);
+
+  const r8 = await makeVerify(() => resp(200, { recordCount: 1, items: [] }))();
+  check("R8 200 报「登录已验证」", r8.logs.some((l) => l.includes("登录已验证（能读取学习任务）")), r8.logs.join(" | "));
+
+  const r9 = await makeVerify(() => resp(401, { errorCode: 0, message: "Access is Denied" }))();
+  check("R9 401 走登录失效清理", r9.logs.some((l) => l.includes("登录不可用")) && !r9.hunter.getToken(), r9.logs.join(" | "));
+  check("R9 401 不报「已验证」", !r9.logs.some((l) => l.includes("登录已验证")), r9.logs.join(" | "));
+
   // W: 两个修复点都已接入 verifyStoredLogin（源码级接线断言）
   const vA = src.indexOf("async function verifyStoredLogin");
   const vB = src.indexOf("(function boot()", vA);
   check("W verify 存在", vA > 0);
   const wiring = src.slice(vA, vB > 0 ? vB : undefined);
+  check("W 探测必带真实参数（422 与登录态无关）", /API\.TASKS, \{ params: \{ page: 1, pageSize: 1, status: "", filterAuthExam: 1 \} \}/.test(wiring));
+  check("W 非 200 不算已验证", /status !== 200/.test(wiring));
   check("W 成功分支接 pageLoginDiff 同步", /pageLoginDiff\(checked\) === "stale"/.test(wiring));
   check("W 成功分支写 localStorage.token 并刷新", /localStorage\.setItem\("token", JSON\.stringify\(shape\)\)/.test(wiring) && /location\.reload\(\)/.test(wiring));
   check("W 失败分支清理同 access 残留", /localStorage\.removeItem\("token"\)/.test(wiring));

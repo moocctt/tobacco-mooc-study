@@ -1917,8 +1917,15 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
     // 只清掉校验时用的那枚令牌：校验期间 hook 可能已捕获新令牌，不能误清
     const checked = hunter.getToken();
     try {
-      await verifier.req("GET", API.TASKS);
-      // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录
+      // 平台对缺参数的任务请求一律回 422 "Invalid input"（与登录态无关），
+      // 所以探测必须带上真实参数：否则永远拿不到 401，未登录也照样报「已验证」（Bug1 根因）。
+      const [status, body] = await verifier.req("GET", API.TASKS, { params: { page: 1, pageSize: 1, status: "", filterAuthExam: 1 } });
+      // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录。
+      // 非 200（422/5xx/网关拦截）同样不算已验证，否则面板会在读不到任务时谎报已登录（Bug1 同源）。
+      if (status !== 200 || !body || typeof body !== "object") {
+        panel.log(`登录校验未通过（HTTP ${status}）—— 读不到学习任务，请刷新页面重试`);
+        return;
+      }
       panel.log("登录已验证（能读取学习任务）");
       // Bug1 自愈：页面登录态与令牌不一致（登出残留/换号）时，把已验证令牌写入
       // localStorage.token 并刷新一次，页面即可恢复登录，面板承诺与页面状态一致。
@@ -1945,6 +1952,9 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
         } catch {
         }
         panel.ui();
+      } else if (!(e && e.auth)) {
+        // 非鉴权类错误（网络/协议/网关）不要静默吞掉：面板一句话说明，别让人以为登录正常。
+        panel.log(`登录校验出错（${e && e.message ? e.message : e}）—— 未改动当前登录态`);
       }
     }
   }

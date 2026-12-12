@@ -500,6 +500,7 @@
             rid: sec.resourceId,
             name: sec.sectionName || sec.name || "",
             type: sec.sectionType,
+            required: Number(sec.required ?? sec.isRequired ?? 1),
             finish: p.finishStatus ?? 0,
             studied: p.studyTotalTime || 0
           });
@@ -823,6 +824,35 @@
       }
       return [ok, total, confirmed];
     }
+    // 预扫描：逐门课程拉章节列表，把目标分成「必修未完成 / 选修未完成 / 已学完待结算」三档。
+    // 用于快速锁定必修未完成的课程与小节，并把它们排到最前面先学。
+    async function scanTargets(targets) {
+      const locked = [];
+      const settled = [];
+      const failed = [];
+      for (const t of targets) {
+        if (state2.stopFlag) break;
+        try {
+          const det = await openCourse(t.businessId);
+          const secs = await sections(t.businessId, det.versionId, det.isRegister);
+          if (!secs.length) {
+            failed.push(t);
+            continue;
+          }
+          const undone = secs.filter((s) => !DONE.has(s.finish));
+          if (!undone.length) {
+            settled.push(t);
+            continue;
+          }
+          const reqUndone = undone.filter((s) => s.required === 1).length;
+          locked.push({ t, reqUndone, optUndone: undone.length - reqUndone });
+        } catch (e) {
+          if (e instanceof QuotaExhausted || e instanceof StudyNotCredited || (e && e.auth)) throw e;
+          failed.push(t);
+        }
+      }
+      return { locked, settled, failed };
+    }
     async function runAll() {
       const owner = lock2 ? lock2.lockOwner() : "";
       if (owner || state2.running) {
@@ -913,7 +943,7 @@
         } else {
           const tasks = await undoneTasks();
           // 班级任务（businessType 5，如专卖学习培训班）展开为在线课程列表；直播/活动不处理
-          const targets = [];
+          let targets = [];
           for (const t of tasks) {
             if (t.businessType !== 5) {
               targets.push(t);
@@ -924,6 +954,24 @@
             log(`班级「${String(t.name || "").slice(0, 20)}」展开为在线课程 ${cids.length} 门${liveN ? `, 直播/活动 ${liveN} 场需按时参加, 不代处理` : ""}`);
             for (const cid of cids) targets.push({ businessId: cid, name: t.name });
           }
+          // 预扫描：快速锁定必修未完成的课程/小节，排到最前先学；已学完待结算的殿后
+          const seenBid = new Set();
+          targets = targets.filter((t) => seenBid.has(String(t.businessId)) ? false : (seenBid.add(String(t.businessId)), true));
+          log(`🔍 预扫描 ${targets.length} 门课程，锁定必修未完成…`);
+          const scan = await scanTargets(targets);
+          const reqCourses = scan.locked.filter((x) => x.reqUndone > 0).length;
+          const reqSecs = scan.locked.reduce((n, x) => n + x.reqUndone, 0);
+          const optSecs = scan.locked.reduce((n, x) => n + x.optUndone, 0);
+          if (reqSecs) log(`🔒 锁定必修未完成：${reqCourses} 门课程 / ${reqSecs} 个必修小节${optSecs ? `，另有 ${optSecs} 个选修小节` : ""}`);
+          else log(`没有必修未完成的小节${optSecs ? `（选修 ${optSecs} 个）` : ""}`);
+          if (scan.settled.length) log(`⏳ ${scan.settled.length} 门课程小节已全部学完，课程层尚未结算；照常复核`);
+          if (scan.failed.length) log(`⚠ ${scan.failed.length} 门课程预扫描失败，仍会逐课尝试`);
+          targets = [
+            ...scan.locked.filter((x) => x.reqUndone > 0).map((x) => x.t),
+            ...scan.locked.filter((x) => x.reqUndone === 0).map((x) => x.t),
+            ...scan.settled.map((t) => t),
+            ...scan.failed.map((t) => t),
+          ];
           // 平台单日学时配额 24 学时：任务估时超过就提前提示，今天学不完的明天继续
           const estSec = targets.reduce((n, t) => n + (Number(t.duration) > 0 ? Number(t.duration) : 0), 0);
           if (estSec > 24 * 3600) {

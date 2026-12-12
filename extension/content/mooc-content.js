@@ -180,14 +180,14 @@
         if (document.visibilityState === "visible") send();
       }, 3e4);
       setInterval(() => {
-        void driveOnce();
+        void driveOnce().catch(driveError);
       }, 2e3);
       document.addEventListener("play", () => {
-        void driveOnce();
+        void driveOnce().catch(driveError);
       }, true);
       document.addEventListener("ended", () => {
         setTimeout(() => {
-          void driveOnce();
+          void driveOnce().catch(driveError);
         }, 800);
       }, true);
     }
@@ -637,6 +637,18 @@
     }
   };
   var driving = false;
+  // 驱动体里的 await 会因扩展重载（api 变 undefined）/页面跳转而抛错；调用点都是 void driveOnce()，
+  // 不接住就是每 2s 一次未处理 rejection（控制台刷屏、状态也不更新）。接住并限流提示，30s 只报一次。
+  var driveErrAt = 0;
+  var driveError = (e) => {
+    const now = Date.now();
+    if (now - driveErrAt < 3e4) return;
+    driveErrAt = now;
+    try {
+      setStatus(`\u9A71\u52A8\u5F02\u5E38\uFF08${e && e.message ? e.message : e}\uFF09\uFF0C\u7A0D\u540E\u91CD\u8BD5`);
+    } catch {
+    }
+  };
   var driveOnce = async () => {
     if (driving) return;
     driving = true;

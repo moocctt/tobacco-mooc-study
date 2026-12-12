@@ -123,6 +123,18 @@ test('adoptCreds: 只给已存在且缺密码的账号补齐', async () => {
   assert.ok(keys.includes(key));
 });
 
+test('vault: 并发写入串行化——删除不会被别处的读-改-写回滚（审计 P0-2）', async () => {
+  await dropCred('both');
+  await putCred('both', 'pw-old');
+  // 同时发起「删 both」与「加 fresh」：两者都要读全量再写全量，未串行化时后写者会用旧快照
+  // 把刚删掉的 both 复活、或把 fresh 丢掉。
+  await Promise.all([dropCred('both'), putCred('fresh', 'pw-fresh')]);
+  const m = await allCreds();
+  assert.equal(m.both, undefined, '被删除的凭据不能被并发写入复活');
+  assert.equal(m.fresh, 'pw-fresh', '并发期间的另一个写入不能丢失');
+  await dropCred('fresh');   // 不污染后续用例共享的 localStorage
+});
+
 test('vault: putCred / dropCred / allCreds round-trip', async () => {
   await dropCred('a');
   await putCred('a', 'pw-a');

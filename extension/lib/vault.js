@@ -104,20 +104,33 @@ async function pullSyncCreds() {
     return 0;
   }
 }
-const allCreds = async () => await get(CRED) || {};
-async function putCred(accountKey, password) {
-  const m = await allCreds();
-  m[accountKey] = password;
-  await set(CRED, m);
-  const s = syncArea();
-  if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: await sealCredMap(m) });
+// 读-改-写串行化（审计 P0-2）：putCred/dropCred/putToken/dropToken/putTokens 都是
+// 「读全量 → 改一项 → 写全量」，并发时后写者会拿旧快照覆盖前者（例如删掉的凭据被别的标签页写回）。
+// 用一条 Promise 链把所有变更排队；链内单个任务失败不影响后续。
+let vaultMutex = Promise.resolve();
+function serialize(task) {
+  const run = vaultMutex.then(task, task);
+  vaultMutex = run.then(() => {}, () => {});
+  return run;
 }
-async function dropCred(accountKey) {
-  const m = await allCreds();
-  delete m[accountKey];
-  await set(CRED, m);
-  const s = syncArea();
-  if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: await sealCredMap(m) });
+const allCreds = async () => await get(CRED) || {};
+function putCred(accountKey, password) {
+  return serialize(async () => {
+    const m = await allCreds();
+    m[accountKey] = password;
+    await set(CRED, m);
+    const s = syncArea();
+    if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: await sealCredMap(m) });
+  });
+}
+function dropCred(accountKey) {
+  return serialize(async () => {
+    const m = await allCreds();
+    delete m[accountKey];
+    await set(CRED, m);
+    const s = syncArea();
+    if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: await sealCredMap(m) });
+  });
 }
 async function clearVault() {
   await remove(CRED);
@@ -134,22 +147,28 @@ async function clearVault() {
   if (s && await syncEnabled()) await s.set({ [PREFIX + CRED]: {} });
 }
 const allTokens = async () => await get(TOKENS) || {};
-async function putToken(accountKey, token) {
-  const m = await allTokens();
-  m[accountKey] = { ...token, obtainedAt: token?.obtainedAt || Date.now() };
-  await set(TOKENS, m);
+function putToken(accountKey, token) {
+  return serialize(async () => {
+    const m = await allTokens();
+    m[accountKey] = { ...token, obtainedAt: token?.obtainedAt || Date.now() };
+    await set(TOKENS, m);
+  });
 }
-async function putTokens(map) {
-  const out = {};
-  for (const [k, t] of Object.entries(map || {})) {
-    if (t && t.access_token) out[k] = { ...t, obtainedAt: t?.obtainedAt || Date.now() };
-  }
-  await set(TOKENS, out);
+function putTokens(map) {
+  return serialize(async () => {
+    const out = {};
+    for (const [k, t] of Object.entries(map || {})) {
+      if (t && t.access_token) out[k] = { ...t, obtainedAt: t?.obtainedAt || Date.now() };
+    }
+    await set(TOKENS, out);
+  });
 }
-async function dropToken(accountKey) {
-  const m = await allTokens();
-  delete m[accountKey];
-  await set(TOKENS, m);
+function dropToken(accountKey) {
+  return serialize(async () => {
+    const m = await allTokens();
+    delete m[accountKey];
+    await set(TOKENS, m);
+  });
 }
 function tokenTtlMs(token) {
   const exp = Number(token?.expires_in || 0);

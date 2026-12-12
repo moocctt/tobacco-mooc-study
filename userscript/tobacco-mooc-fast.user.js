@@ -870,11 +870,12 @@
       let det, secs, library;
       if (preDet) {
         // 预扫描已注册过：复用注册结果，省一次 register/info 往返；章节重新拉取（finish 可能已变）
-        state2.versionId = preDet.versionId;
+        // 与 openCourse 同形：缺 versionId 时回落空串，别让 toParams 丢掉参数
+        state2.versionId = preDet.versionId || "";
         state2.isRegister = !!preDet.register;
         det = preDet;
         library = false;
-        secs = await sections(courseId, preDet.versionId, preDet.register || false);
+        secs = await sections(courseId, preDet.versionId || "", preDet.register || false);
       } else {
         [det, secs, library] = await openCourse(courseId);
       }

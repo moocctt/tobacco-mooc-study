@@ -60,6 +60,7 @@ const api = {
       return [200, { name: c && "ok", versionId: "v1", register: true }];
     }
     if (path.endsWith("/subject/chapter-progress")) {
+      if (opts.params.versionId !== "v1" || opts.params.isRegister !== true) throw new Error("chapter-progress 缺 versionId/isRegister: " + JSON.stringify(opts.params));
       const list = secs[opts.params.courseId] || [];
       return [200, [{ courseChapterSections: list.map((s) => ({
         referenceId: s.id, resourceId: s.rid, sectionName: s.name, sectionType: s.type,
@@ -113,7 +114,8 @@ const check = (label, got, want) => {
   // 扫描期间只应有 register + chapter-progress（逐课一次），没有上报类请求在扫描阶段先行
   const reportish = calls.filter((p) => /video-progress|doc-progress|start-progress|course-section-progress|course-progress-update/.test(p));
   check("零上报请求", reportish, []);
-  check("扫描逐课开课", calls.filter((p) => p.endsWith("/course-front/register")).length, 6);
+  check("扫描逐课开课（学习复用注册结果，不再二次 register）", calls.filter((p) => p.endsWith("/course-front/register")).length, 3);
+  check("章节拉取 6 次（扫描 3 + 学习/复核 3，全部带 versionId/isRegister）", calls.filter((p) => p.endsWith("/subject/chapter-progress")).length, 6);
 
   console.log(out.join("\n"));
   const failed = out.filter((l) => l.startsWith("FAIL")).length;

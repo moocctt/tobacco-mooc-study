@@ -774,24 +774,34 @@
         await sleep(Math.max(0, config2.roundSleepMs(step) - (Date.now() - roundStart)));
       }
     }
-    async function runCourse(courseId, depth = 0) {
+    async function runCourse(courseId, depth = 0, preDet = null) {
       const managed = !state2.running;
       if (managed) {
         state2.running = true;
         state2.stopFlag = false;
       }
       try {
-        return await runCourseInner(courseId, depth);
+        return await runCourseInner(courseId, depth, preDet);
       } finally {
         if (managed) state2.running = false;
       }
     }
-    async function runCourseInner(courseId, depth = 0) {
+    async function runCourseInner(courseId, depth = 0, preDet = null) {
       if (config2.canStart && !config2.canStart()) {
         log(`\u26D4 \u68C0\u6D4B\u5230\u5176\u4ED6\u6807\u7B7E\u9875\u6B63\u5728\u5B66\u4E60, \u8DF3\u8FC7\u300C${String(courseId).slice(0, 8)}\u2026\u300D(\u9632\u591A\u5F00)`);
         return [0, 1];
       }
-      const [det, secs, library] = await openCourse(courseId);
+      let det, secs, library;
+      if (preDet) {
+        // 预扫描已注册过：复用注册结果，省一次 register/info 往返；章节重新拉取（finish 可能已变）
+        state2.versionId = preDet.versionId;
+        state2.isRegister = !!preDet.register;
+        det = preDet;
+        library = false;
+        secs = await sections(courseId, preDet.versionId, preDet.register || false);
+      } else {
+        [det, secs, library] = await openCourse(courseId);
+      }
       const name = det && det.name || courseId;
       state2.course = name;
       log(`===== ${name} =====`);
@@ -878,8 +888,9 @@
       for (const t of targets) {
         if (state2.stopFlag) break;
         try {
-          const det = await openCourse(t.businessId);
-          const secs = await sections(t.businessId, det.versionId, det.isRegister);
+          const [scanDet, scanSecs, scanLib] = await openCourse(t.businessId);
+          const secs = scanSecs;
+          if (!scanLib) t._scanDet = scanDet; // 学习阶段复用注册结果，省一次 register/info 往返
           if (!secs.length) {
             failed.push(t);
             continue;
@@ -1034,7 +1045,7 @@
               break;
             }
             try {
-              const [ok, total, confirmed] = await runCourse(t.businessId);
+              const [ok, total, confirmed] = await runCourse(t.businessId, 0, t._scanDet);
               if (ok < total) {
                 failCount += 1;
                 log(`⚠ ${String(t.name || "").slice(0, 20)}：完成 ${ok}/${total}`);

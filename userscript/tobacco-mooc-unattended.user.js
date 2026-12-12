@@ -95,6 +95,28 @@
         return false;
       }
     }
+    function pageTokenShape(cred) {
+      // cred 形如 "<type>__<access>"（Bearer__…）；转成 web SPA localStorage.token 的 JSON 形状。
+      // web SPA boot 只读 localStorage.token 建立页面登录态（bundle 实测），形状 {token_type, access_token}。
+      const m = /^([A-Za-z][A-Za-z0-9]*)__(.+)$/.exec(String(cred || "").trim());
+      if (!m || !usableCredential(m[2])) return null;
+      const typeRaw = m[1];
+      return { token_type: !typeRaw || /^Bearer$/i.test(typeRaw) ? "Bearer" : typeRaw, access_token: m[2] };
+    }
+    function pageLoginDiff(cred) {
+      // 对比页面 localStorage.token 与给定令牌：match=一致；stale=缺失或不一致（页面登录态
+      // 可能残留失效令牌——登出流程从不清理它）；invalid=令牌本身不可用。
+      if (!st || typeof st.getItem !== "function") return "invalid";
+      const want = pageTokenShape(cred);
+      if (!want) return "invalid";
+      let cur = null;
+      try {
+        cur = JSON.parse(st.getItem("token") || "null");
+      } catch {
+        cur = null;
+      }
+      return cur && cur.access_token === want.access_token ? "match" : "stale";
+    }
     function installHooks(args = {}) {
       const win = args.win || globalThis;
       const XHR = args.XMLHttpRequest || win.XMLHttpRequest;
@@ -121,7 +143,7 @@
         return origFetch.apply(this, arguments);
       };
     }
-    return { getToken: () => token, tokenOrigin: () => tokenOrigin, setToken, clearToken, waitToken, tokenFromStorage, installHooks };
+    return { getToken: () => token, tokenOrigin: () => tokenOrigin, setToken, clearToken, waitToken, tokenFromStorage, installHooks, pageTokenShape, pageLoginDiff };
   }
 
   // src/constants.js
@@ -1925,9 +1947,30 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
       await verifier.req("GET", API.TASKS);
       // 能拉到学习任务才算可用登录态；仅捕获到令牌不足以说明已登录
       panel.log("登录已验证（能读取学习任务）");
+      // Bug1 自愈：页面登录态与令牌不一致（登出残留/换号）时，把已验证令牌写入
+      // localStorage.token 并刷新一次，页面即可恢复登录，面板承诺与页面状态一致。
+      if (hunter.pageLoginDiff(checked) === "stale") {
+        const shape = hunter.pageTokenShape(checked);
+        try {
+          localStorage.setItem("token", JSON.stringify(shape));
+          panel.log("↻ 页面登录态与令牌不一致，已同步，1 秒后刷新");
+          setTimeout(() => location.reload(), 1e3);
+        } catch {
+        }
+      }
     } catch (e) {
       if (e && e.auth && hunter.getToken() === checked) {
         hunter.clearToken("登录不可用（读不到学习任务），请重新登录");
+        // 页面若残留同一枚死令牌，顺带清掉，避免 SPA 下次 boot 又拿它起跳后整体 401。
+        const dead = hunter.pageTokenShape(checked);
+        try {
+          const cur = JSON.parse(localStorage.getItem("token") || "null");
+          if (dead && cur && cur.access_token === dead.access_token) {
+            localStorage.removeItem("token");
+            panel.log("已清理页面残留的失效令牌");
+          }
+        } catch {
+        }
         panel.ui();
       }
     }

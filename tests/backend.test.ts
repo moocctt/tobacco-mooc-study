@@ -63,3 +63,28 @@ test("RESULT line is emitted only by CLI path", async () => {
   assert.match(resultLine({ ok: true, mode: "search", found: 25 }), /^RESULT\|ok=true\|mode=search\|found=25$/)
 })
 
+
+test("courseLogs 只按入参 businessType 取一类（此前两类合并 → 调用方按类各调一次时记录翻倍）", async () => {
+  const urls: string[] = []
+  const files: Record<string, string> = { "tokens/mooc_token.json": JSON.stringify({ access_token: "tok" }) }
+  const store = {
+    readFile: (p: string) => files[p] ?? null,
+    writeFile: (p: string, v: string) => { files[p] = v },
+    mkdir: () => {},
+  }
+  const fetchImpl = async (input: any) => {
+    urls.push(String(input))
+    return new Response(JSON.stringify({ items: [] }), { status: 200 })
+  }
+  const deps = { fetchImpl, fs: store, env: {}, now: () => 1, user: "u" } as any
+  const gateway = createStudyGateway(deps)
+
+  await gateway.courseLogs(0, 7)
+  assert.equal(urls.length, 1, "courseLogs(0) 不该顺手去拉 businessType=2")
+  assert.match(urls[0], /person-courselog\?businessType=0/)
+
+  urls.length = 0
+  await gateway.courseLogs(2, 30)
+  assert.equal(urls.length, 1)
+  assert.match(urls[0], /subject-log\?businessType=2/)
+})

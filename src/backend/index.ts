@@ -70,8 +70,9 @@ export function createStudyGateway(deps: GatewayDeps): StudyGateway {
       return selected
     },
     async courseLogs(businessType, days) {
-      const [a, b] = await Promise.all([fetchLogs(http, 0, days), fetchLogs(http, 2, days)])
-      return [...a, ...b] as CourseLog[]
+      // 以前无视 businessType 一次拉两类并合并：调用方按类各调一次（0/2）时同一批记录出现两遍，
+      // 上游请求也翻倍。现在按入参取单一类型，合并的事留给调用方。
+      return await fetchLogs(http, businessType, days)
     },
     todayCapacity() { return { cap: 8, used: todayUsed(deps.fs, undefined, deps.now()), profile: { label: "工作档" } } },
     todayUsed(hourSelf) { return todayUsed(deps.fs, hourSelf, deps.now()) },

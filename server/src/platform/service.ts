@@ -156,7 +156,10 @@ export async function studyLogs(token: string): Promise<StudyLogEntry[]> {
           last: num(it.lastAccessTime) || null,
         });
       }
-      if (page * 100 >= num(body?.recordCount)) return;
+      const want = num(body?.recordCount);
+      const got = ((body?.items ?? []) as Row[]).length;
+      // recordCount 缺失/为 0 时按「页满」续页，避免只读第一页（P2-9 同类缺陷）
+      if (!got || got < 100 || (want > 0 && page * 100 >= want)) return;
     }
   };
   await collect(API.COURSE_LOG, 0);
@@ -166,9 +169,43 @@ export async function studyLogs(token: string): Promise<StudyLogEntry[]> {
 
 /** 按日学时秒聚合（热力图用） */
 export async function studyLogDays(token: string): Promise<Record<string, number>> {
+  return studyLogDaysOf(await studyLogsCached(token));
+}
+
+function studyLogDaysOf(logs: StudyLogEntry[]): Record<string, number> {
   const byDay: Record<string, number> = {};
-  for (const e of await studyLogs(token)) byDay[e.day] = (byDay[e.day] ?? 0) + e.sec;
+  for (const e of logs) byDay[e.day] = (byDay[e.day] ?? 0) + e.sec;
   return byDay;
+}
+
+/** 进程内按 token 的 TTL 缓存：学时日志是全年分页拉取（每页 100 条 × 最多 20 页 × 2 源），
+    /hours、/heatmap、/history 三个接口共用同一份数据，无缓存时一次仪表盘访问会拉 3 遍。 */
+const TTL_MS = 120_000;
+// 存的是 Promise 而不是结果：并发请求（仪表盘同时打 /hours 与 /heatmap）共用同一次上游拉取，
+// 否则缓存只对「已完成之后」的调用生效，首屏仍会重复拉全年日志。
+const memo = new Map<string, { at: number; val: Promise<unknown> }>();
+async function cached<T>(key: string, fn: () => Promise<T>, ttlMs = TTL_MS): Promise<T> {
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.val as Promise<T>;
+  const val = fn();
+  memo.set(key, { at: Date.now(), val });
+  if (memo.size > 500) for (const k of [...memo.keys()].slice(0, 250)) memo.delete(k); // 有界，防泄漏
+  try {
+    return await val;
+  } catch (e) {
+    if (memo.get(key)?.val === val) memo.delete(key); // 失败不缓存，下次重试
+    throw e;
+  }
+}
+
+export const studyLogsCached = (token: string): Promise<StudyLogEntry[]> => cached(`logs:${token}`, () => studyLogs(token));
+export const studyLogDaysCached = (token: string): Promise<Record<string, number>> =>
+  cached(`logdays:${token}`, async () => studyLogDaysOf(await studyLogsCached(token)));
+/** 外部改数（学习结束）后可主动失效，保证面板立刻看到新学时 */
+export function invalidateStudyLogs(token?: string): void {
+  if (!token) { memo.clear(); return; }
+  memo.delete(`logs:${token}`);
+  memo.delete(`logdays:${token}`);
 }
 
 /** 日程：班级/考试/调研/直播全量列表（无关键词即可拉全量，2026-11-13 实测）。
@@ -212,7 +249,9 @@ export async function scheduleItems(token: string, windowDays = 365): Promise<Sc
         if (latest < from || (s && s > to)) continue;
         out.push({ id: `${src.slug}:${id}`, name, kind: src.kind, start: s, end: e });
       }
-      if (page * 50 >= num(body?.recordCount)) break;
+      const want = num(body?.recordCount);
+      const got = ((body?.items ?? []) as Row[]).length;
+      if (!got || got < 50 || (want > 0 && page * 50 >= want)) break;
     }
   }
   return out.sort((a, b) => (a.start ?? a.end ?? 0) - (b.start ?? b.end ?? 0));

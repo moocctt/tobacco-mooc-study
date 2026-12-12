@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../auth/session.js';
 import { platformToken, withPlatform } from '../auth/routes.js';
-import { hoursSelf, librarySearch, personCourses, search, studyLogDays, studyLogs, scheduleItems, type PersonCourse } from '../platform/service.js';
+import { hoursSelf, librarySearch, personCourses, search, studyLogDaysCached, studyLogsCached, scheduleItems, type PersonCourse } from '../platform/service.js';
 import { platformReq, PlatformError } from '../platform/client.js';
 import { API, DONE } from '../platform/endpoints.js';
 import { startRun, stopRun, runStatus } from '../engine/runner.js';
@@ -57,7 +57,7 @@ const dayKey = (d: Date) =>
 apiRouter.get('/hours', async (req, res) => {
   try {
     const { b, weeklySec } = await withPlatform(req.user!.id, async (t) => {
-      const [b, byDay] = await Promise.all([hoursSelf(t), studyLogDays(t)]);
+      const [b, byDay] = await Promise.all([hoursSelf(t), studyLogDaysCached(t)]);
       // 近 28 天（不含今天更准，含中也行——取含今天）
       let sum = 0;
       const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -101,7 +101,7 @@ export async function taskRows(t: string) {
           const id = String(it.businessId ?? it.id ?? '');
           if (id && !seen.has(id)) { seen.add(id); out.push(it); }
         }
-        if (!items.length || items.length < 500) break;
+        if (!items.length || items.length < 500) break; // recordCount 缺失时按页满续页（P2-9 同类）
       }
       return out;
     })(),
@@ -145,7 +145,7 @@ apiRouter.get('/history', async (req, res) => {
   const date = String(req.query.date ?? '') || dayKey(new Date());
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ message: 'date 需为 YYYY-MM-DD' }); return; }
   try {
-    const logs = await withPlatform(req.user!.id, (t) => studyLogs(t));
+    const logs = await withPlatform(req.user!.id, (t) => studyLogsCached(t));
     const items = logs.filter((e) => e.day === date)
       .sort((a, b) => b.sec - a.sec)
       .map((e) => ({ name: e.name, minutes: Math.round(e.sec / 60), kind: e.kind, required: e.required }));
@@ -164,7 +164,7 @@ apiRouter.get('/schedule', async (req, res) => {
 /** 26 周热力图 */
 apiRouter.get('/heatmap', async (req, res) => {
   try {
-    const byDay = await withPlatform(req.user!.id, (t) => studyLogDays(t));
+    const byDay = await withPlatform(req.user!.id, (t) => studyLogDaysCached(t));
     const today = new Date();
     const cells: Array<{ day: string; hours: number; level: number; future: boolean }> = [];
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         烟草网络学院 · 无人值守学习助手
 // @namespace    https://github.com/moocctt/tobacco-mooc-study
-// @version      0.0.30
+// @version      0.0.31
 // @license      MIT
 // @homepageURL  https://github.com/moocctt/tobacco-mooc-study
 // @supportURL   https://github.com/moocctt/tobacco-mooc-study/issues
@@ -17,7 +17,7 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 (() => {
-  var SCRIPT_VERSION = "0.0.30";   // 发版脚本同步更新（与 @version / 徽章一致）
+  var SCRIPT_VERSION = "0.0.31";   // 发版脚本同步更新（与 @version / 徽章一致）
   // src/token.js
   function createTokenHunter({ log = () => {
   }, storage = typeof localStorage !== "undefined" ? localStorage : null } = {}) {

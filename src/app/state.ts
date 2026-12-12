@@ -34,6 +34,8 @@ export interface AppState {
   account: { key: string; displayName: string; source: "password" | "qr-app" | "qr-wechat" }
   accountGeneration: number
   hours: HoursSnapshot | null
+  // 今日额度（来自平台按学时算出的工作档），null = 还没拉到
+  quota: { cap: number; used: number } | null
   allRows: TaskRow[]
   filterKey: string
   sortMode: number
@@ -55,6 +57,7 @@ export function createInitialState(mode: Mode = "auto", dryRun = false): AppStat
     account: { key: "admin", displayName: "admin", source: "password" },
     accountGeneration: 0,
     hours: null,
+    quota: null,
     allRows: [],
     filterKey: "",
     sortMode: 0,

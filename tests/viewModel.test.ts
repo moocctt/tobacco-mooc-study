@@ -21,6 +21,18 @@ test("clip counts code points and never returns negative width", () => {
   assert.equal(clip("abc", -1), "")
 })
 
+test("viewModel shows today's quota from state instead of a constant", () => {
+  const s1 = state()
+  s1.quota = { cap: 8, used: 3 }
+  const withQuota = viewModel(s1, rect).map((op) => op.text).join("\n")
+  assert.ok(withQuota.includes("今日 5.0h"), withQuota)
+
+  const s2 = state()
+  s2.quota = null   // 还没拉到额度时不编数字
+  const withoutQuota = viewModel(s2, rect).map((op) => op.text).join("\n")
+  assert.ok(withoutQuota.includes("今日 0.0h"), withoutQuota)
+})
+
 test("viewModel keeps phone rows inside the frame", () => {
   const ops = viewModel(state(), rect)
   assert.ok(ops.some((op) => op.text === "r刷 s学 a全 h时 /搜 m菜单 q退"))

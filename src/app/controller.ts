@@ -44,6 +44,8 @@ export function createController(options: ControllerOptions): Controller {
       ])
       if (generation !== state.generations.refresh) return
       state.hours = hours
+      // 额度也按当前学时重算：此前视图里是硬编码常量（cap 8 / used 3），「今日 N h」永远是假的
+      state.quota = { cap: options.gateway.todayCapacity().cap, used: options.gateway.todayUsed(hours.hourSelf) }
       state.allRows = rows
       state.selectedBid = state.selectedBid ?? rows[0]?.bid ?? null
     } catch (error) {

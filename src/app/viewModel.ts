@@ -59,7 +59,7 @@ export function viewModel(state: AppState, rect: Rect, options?: ViewOptions): D
     add({ x, y, columns: Math.max(0, columns - x) }, 0, value, style)
 
   const counts = countsOf(state.allRows)
-  const quota = { cap: 8, used: 3 }
+  const quota = state.quota ?? { cap: 0, used: 0 }
   const status = hoursText(state.hours ?? EMPTY_HOURS, quota, state.dryRun, counts)
   const mode = layoutFor(rect)
 

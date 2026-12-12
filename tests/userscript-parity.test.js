@@ -76,5 +76,62 @@ const unknown = fast
   .filter((n) => !VARIANT_BLOCKS.has(n) && !unatt.some((u) => u.name === n));
 check("fast 独有块（应登记为变体）", unknown, []);
 
+
+// 5) engine 块内部：两份有真实差异，但**大部分函数必须逐字相同**。
+//    今天的预扫描 bug 正落在 engine 的调用点：整块被列为「变体」后就没有任何东西拦得住漂移。
+//    约定：同名函数默认必须一致；有真实差异的函数在此显式登记，新增差异必须登记才能通过。
+const ENGINE_VARIANT_FNS = new Set(["openCourse", "doSection", "runCourseInner", "runAll"]);
+const ENGINE_FAST_ONLY = new Set(["sectionSnapshot", "verifyStudyCredited"]);
+
+function engineFns(blockText) {
+  const out = [];
+  let cur = null;
+  for (const line of blockText.split("\n")) {
+    const m = line.match(/^    (?:async )?function ([A-Za-z0-9_]+)\s*\(/); // 仅 engine 块内一层缩进的顶层函数
+    if (m) {
+      if (cur) cur.text = cur.body.join("\n").trim();
+      cur = { name: m[1], body: [] };
+      out.push(cur);
+      continue;
+    }
+    if (cur) cur.body.push(line);
+  }
+  if (cur) cur.text = cur.body.join("\n").trim();
+  return out;
+}
+
+const fastEngine = fast.find((b) => b.name === "engine.js");
+const unattEngine = unattByName.get("engine.js");
+const aFns = engineFns(fastEngine.text);
+const bFns = engineFns(unattEngine.text);
+const bByName = new Map(bFns.map((f) => [f.name, f]));
+
+const drifted = [];
+for (const f of aFns) {
+  const g = bByName.get(f.name);
+  if (!g) {
+    if (!ENGINE_FAST_ONLY.has(f.name)) drifted.push(`${f.name}（仅 fast 有，未登记）`);
+    continue;
+  }
+  if (f.text === g.text) continue;
+  if (!ENGINE_VARIANT_FNS.has(f.name)) drifted.push(`${f.name}（同名函数已分叉，未登记为变体）`);
+}
+for (const g of bFns) {
+  if (!aFns.some((f) => f.name === g.name)) drifted.push(`${g.name}（仅 unattended 有，未登记）`);
+}
+check("engine 内同名函数未登记分叉", drifted, []);
+
+// 反向：登记过的变体函数若被改成一致（例如把两份手工合并回去），也要提醒更新登记表，
+// 否则白名单会越攒越多、逐渐失效。
+const staleVariants = [...ENGINE_VARIANT_FNS].filter((n) => {
+  const a = aFns.find((f) => f.name === n);
+  const b = bByName.get(n);
+  return a && b && a.text === b.text;
+});
+check("变体登记表无失效项", staleVariants, []);
+
+const engineShared = aFns.filter((f) => bByName.has(f.name) && !ENGINE_VARIANT_FNS.has(f.name)).length;
+console.log(`engine 共享函数 ${engineShared} 个逐字一致，${ENGINE_VARIANT_FNS.size} 个已登记变体`);
+
 if (failed) throw new Error(`${failed} 项双脚本一致性检查失败`);
 console.log(`共享层 ${shared.length} 块逐字一致`);

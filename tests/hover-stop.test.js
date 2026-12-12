@@ -10,7 +10,14 @@ const has = (s) => src.includes(s);
 const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
-check("版本升级到 0.0.30", has("// @version      0.0.30"));
+const scriptVersion = (src.match(/^\/\/\s*@version\s+(\S+)/m) || [])[1] || "";
+const versionNum = (v) => v.split(".").map((n) => parseInt(n, 10));
+const verOk = (() => {
+  const [a1, b1, c1] = versionNum(scriptVersion);
+  const [a0, b0, c0] = versionNum("0.0.30");
+  return Number.isFinite(a1) && (a1 > a0 || (a1 === a0 && (b1 > b0 || (b1 === b0 && c1 >= c0))));
+})();
+check(`版本号已升到含本功能的 0.0.30 以上（当前 ${scriptVersion}）`, verOk && has(`var SCRIPT_VERSION = "${scriptVersion}"`));
 check("按钮包含停止文案节点", has('make("span", `${prefix}-stoplabel`)'));
 check("停止文案默认隐藏", has(".${prefix}-stoplabel{display:none"));
 check("运行态由 data-running 标记", has('btnStart.dataset.running = state2.running && !state2.stopFlag ? "1" : "0";'));

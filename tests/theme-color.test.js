@@ -11,7 +11,14 @@ const isFast = path.basename(file).includes("fast");
 const results = [];
 const check = (name, cond, extra) => results.push([name, !!cond, extra]);
 
-check("版本升级到 0.0.30", has("// @version      0.0.30"));
+const scriptVersion = (src.match(/^\/\/\s*@version\s+(\S+)/m) || [])[1] || "";
+const versionNum = (v) => v.split(".").map((n) => parseInt(n, 10));
+const verOk = (() => {
+  const [a1, b1, c1] = versionNum(scriptVersion);
+  const [a0, b0, c0] = versionNum("0.0.30");
+  return Number.isFinite(a1) && (a1 > a0 || (a1 === a0 && (b1 > b0 || (b1 === b0 && c1 >= c0))));
+})();
+check(`版本号已升到含本功能的 0.0.30 以上（当前 ${scriptVersion}）`, verOk && has(`var SCRIPT_VERSION = "${scriptVersion}"`));
 check("底部显示脚本版本", has('make("div", `${prefix}-foot`)') && has("油猴脚本 v${SCRIPT_VERSION}"));
 check("快刷主动风险提醒", !isFast || (has("\\u98CE\\u9669\\u63D0\\u793A") && has("\\u98CE\\u9669\\u81EA\\u62C5")));
 check("按钮悬浮/按下跟随主题色", has("--p-accent-hover") && has("background:var(--p-accent-hover)") && has("background:var(--p-accent-active)"));

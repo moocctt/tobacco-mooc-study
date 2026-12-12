@@ -3,9 +3,7 @@
 > 本文件由 `scripts/changelog.js` 从 git 提交历史自动生成，请勿手工编辑。
 > 版本号取自 userscript 的 `@version`：脚本靠它触发脚本站更新，所以升版之后的改动归入「未发布」。
 
-## 未发布
-
-> 已合并但尚未升版（当前发布版为 0.0.30）。
+## 0.0.30 — 2026-12-08
 
 ### 新功能
 
@@ -22,16 +20,11 @@
 - **userscript**: Bug1 页面登录态与令牌不一致自愈——验证成功同步 localStorage.token 并刷新，失败清理同 access 死残留 ([9880da3](https://github.com/moocctt/tobacco-mooc-study/commit/9880da3e42afd7fe6aa5c4581a24dd54d9f7457a))
 - **userscript**: runAll 返回 pending 时安排延迟刷新，兑现“稍后刷新复核” ([ff681f9](https://github.com/moocctt/tobacco-mooc-study/commit/ff681f9b2687b710cb60e60fb1d9d1b27ab50484))
 - **userscript**: 站内 Authorization 头统一归一化为 Bearer__ ([10a0dc1](https://github.com/moocctt/tobacco-mooc-study/commit/10a0dc10108d733caee7cba310951fb9c18b46aa))
+- **userscript**: support class detail completion check ([0ceb1c6](https://github.com/moocctt/tobacco-mooc-study/commit/0ceb1c6958f6b6c64b63fca0c334f19157de1831))
 
 ### 杂务
 
 - 忽略本地审计轨迹目录 .audit/ ([b1113c8](https://github.com/moocctt/tobacco-mooc-study/commit/b1113c85800d45c9caf1bc0c976ae3dfd7f63337))
-
-## 0.0.30 — 2026-12-08
-
-### 修复
-
-- **userscript**: support class detail completion check ([0ceb1c6](https://github.com/moocctt/tobacco-mooc-study/commit/0ceb1c6958f6b6c64b63fca0c334f19157de1831))
 
 ## 0.0.29 — 2026-12-08
 

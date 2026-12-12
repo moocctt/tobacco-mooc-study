@@ -943,7 +943,7 @@
           confirmed = !!w.ok;
           if (w.ok) log("[\u590D\u6838] \u5E73\u53F0\u5DF2\u5B8C\u6210\u6C47\u603B\uFF08\u8BFE\u7A0B\u5C0F\u8282\u4E0E\u8BFE\u7A0B\u5C42\u5747\u5DF2\u786E\u8BA4\uFF09");
           else if (w.stopped) log("[\u590D\u6838] \u5DF2\u505C\u6B62\u7B49\u5F85\u5E73\u53F0\u6C47\u603B");
-          else log(`[\u590D\u6838] \u5E73\u53F0\u5C1A\u672A\u6C47\u603B\uFF08\u5DF2\u7B49 ${Math.round((w.waited || 0) / 1000)}s\uFF09\uFF1B\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BF7\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60`);
+          else log(`[\u590D\u6838] \u5E73\u53F0\u5C1A\u672A\u6C47\u603B\uFF08\u5DF2\u7B49 ${Math.round((w.waited || 0) / 1000)}s\uFF09\uFF1B\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BF7\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60\uFF1B\u5E73\u53F0\u5EF6\u65F6\u6C47\u603B\u7EA6 15\u201320 \u5206\u949F\uFF0C\u5C5E\u6B63\u5E38`);
         }
       }
       return [ok, total, confirmed];
@@ -1015,7 +1015,7 @@
                   log(`⚠ \u8BFE\u7A0B ${String(cid).slice(0, 8)}\uFF1A\u5B8C\u6210 ${ok}/${total}`);
                 } else if (confirmed === false) {
                   pendingCount += 1;
-                  log(`\u23F3 \u8BFE\u7A0B ${String(cid).slice(0, 8)}\uFF1A\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B`);
+                  log(`\u23F3 \u8BFE\u7A0B ${String(cid).slice(0, 8)}\uFF1A\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B\uFF08\u5E73\u53F0\u5EF6\u65F6\u6C47\u603B\uFF0C\u5C5E\u6B63\u5E38\uFF09`);
                 }
               } catch (e) {
                 if (e instanceof QuotaExhausted) { quotaHit = true; break; }
@@ -1038,7 +1038,7 @@
               const rawGap = typeof config2.waitFinishIntervalMs === "function" ? config2.waitFinishIntervalMs() : config2.waitFinishIntervalMs;
               const w = await waitClassFinish(classId, waitMs, rawGap);
               if (w.ok) log("[\u590D\u6838] \u73ED\u7EA7\u5DF2\u7ED3\u4E1A");
-              else { pendingCount += 1; log("\u23F3 \u73ED\u7EA7\u5728\u7EBF\u8BFE\u7A0B\u5DF2\u5B8C\u6210\uFF0C\u4F46\u5E73\u53F0\u5C1A\u672A\u7ED3\u4E1A\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60"); }
+              else { pendingCount += 1; log("\u23F3 \u73ED\u7EA7\u5728\u7EBF\u8BFE\u7A0B\u5DF2\u5B8C\u6210\uFF0C\u4F46\u5E73\u53F0\u5C1A\u672A\u7ED3\u4E1A\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60\uFF08\u7ED3\u4E1A\u7531\u5E73\u53F0\u5EF6\u65F6\u6C47\u603B\uFF0C\u5C5E\u6B63\u5E38\uFF09"); }
             }
           } catch (e) {
             if (e instanceof QuotaExhausted) quotaHit = true;
@@ -1057,7 +1057,7 @@
             }
             else if (confirmed === false) {
               pendingCount += 1;
-              log("\u23F3 \u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60");
+              log("\u23F3 \u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B\uFF08\u5E73\u53F0\u5EF6\u65F6\u6C47\u603B\uFF0C\u5C5E\u6B63\u5E38\uFF09\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60");
             }
           } catch (e) {
             if (e instanceof QuotaExhausted) quotaHit = true;
@@ -1123,7 +1123,7 @@
               }
               else if (confirmed === false) {
                 pendingCount += 1;
-                log(`\u23F3 ${String(t.name || "").slice(0, 20)}\uFF1A\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B`);
+                log(`\u23F3 ${String(t.name || "").slice(0, 20)}\uFF1A\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u8BFE\u7A0B\u5C42\u5C1A\u672A\u6C47\u603B\uFF08\u5E73\u53F0\u5EF6\u65F6\u6C47\u603B\uFF0C\u5C5E\u6B63\u5E38\uFF09`);
               }
             } catch (e) {
               if (e instanceof QuotaExhausted) {
@@ -1152,7 +1152,7 @@
         }
         if (quotaHit) log("⚠ 今日 24 学时已到上限，已停止；明天再试");
         else if (creditHit) { log("⚠ 平台没把学时记上，已停止"); log("   可能今天 24 学时已用完，明天再试；仍不行再看日志"); }
-        else if (pendingCount) log(`\u23F3 ${pendingCount} \u95E8\u8BFE\u7A0B\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u5E73\u53F0\u5C1A\u672A\u6C47\u603B\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60`);
+        else if (pendingCount) log(`\u23F3 ${pendingCount} \u95E8\u8BFE\u7A0B\u5C0F\u8282\u5DF2\u5B8C\u6210\uFF0C\u5E73\u53F0\u5C1A\u672A\u6C47\u603B\uFF1B\u7A0D\u540E\u5237\u65B0\u590D\u6838\uFF0C\u4E0D\u5FC5\u91CD\u65B0\u5B66\u4E60\uFF08\u5E73\u53F0\u5EF6\u65F6\u6C47\u603B\uFF0C\u5C5E\u6B63\u5E38\uFF09`);
         else if (!state2.stopFlag) {
           if (mode === "course") log(failCount ? `\u26A0 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u5904)` : "\u2705 \u672C\u8BFE\u7A0B/\u4E13\u9898\u5904\u7406\u5B8C\u6BD5");
           else log(failCount ? `\u26A0 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5 (\u5931\u8D25 ${failCount} \u95E8)` : "\u2705 \u5168\u90E8\u4EFB\u52A1\u5904\u7406\u5B8C\u6BD5");
@@ -1884,7 +1884,7 @@ ${P} .${prefix}-foot{padding:6px 12px 8px;border-top:1px solid var(--p-line);bac
           } else if (r && r.pending && !r.quotaHit && !r.creditHit && !state.stopFlag) {
             // 小节已跑完但课程/专题/班级层尚未汇总（runAll 返回 pending）。
             // 之前只 promise“稍后刷新复核”却从不安排刷新，页面停在 100%。
-            panel.log("↻ 30 秒后自动刷新，复核汇总状态…");
+            panel.log("↻ 30 秒后自动刷新复核（平台课程/专题层汇总有约 15–20 分钟延迟，属正常）");
             setTimeout(() => location.reload(), 3e4);
           } else if (r && r.authFailed) {
             panel.log("✗ 登录已过期，已停止（请手动刷新）");

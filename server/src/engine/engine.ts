@@ -260,7 +260,7 @@ export function createEngine({ token, config = fastConfig, log = () => {} }: {
       }
       submitted += step;
       state.submitted = submitted;
-      state.totalSubmitted += submitted;   // run 级累计: EngineRun.submitted 不再只记最后一小节（审计 P2-6）
+      state.totalSubmitted += step;        // run 级累计按本轮增量累加（P2-6 修正：submitted 是小节累计值，误加会平方膨胀）
       // 平台只在 flush=true 的终报后把小节 finishStatus 翻成已完成：
       // 学时报满的最后一轮必须带 flush=true，否则视频永远停在「复习」而专题不结算。
       // 逆向依据：origin/main:userscript/tobacco-mooc-fast.user.js:735-740（实测 12×flush=false + 1×flush=true → fin=2）

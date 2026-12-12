@@ -719,7 +719,14 @@ ${hint}`);
   return d;
 }
 async function removeAccount(key) {
-  const d = await api.consoleApi.removeAccount(key);
+  // 服务端删除失败也要清本地凭据：否则密码/令牌留在 vault 与 sessionStorage 里（P0-4）
+  let d = null;
+  let err = null;
+  try {
+    d = await api.consoleApi.removeAccount(key);
+  } catch (e) {
+    err = e;
+  }
   await dropCred(key);
   await dropToken(key);
   await clearNeedLogin(key).catch(() => {
@@ -731,7 +738,8 @@ async function removeAccount(key) {
     else await g.chrome?.storage?.local?.remove?.(["mooc.activeAccount"]);
   } catch {
   }
-  setState({ accounts: d.accounts });
+  if (d) setState({ accounts: d.accounts || [] });
+  if (err) throw err;
 }
 async function clearCreds() {
   await clearVault();

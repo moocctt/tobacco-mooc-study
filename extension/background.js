@@ -1,4 +1,4 @@
-import { courseIdOf, freshUrl, landedUrlOk } from "./lib/mooc-routes.js";
+import { courseIdOf, freshUrl, isSafeOpenUrl, landedUrlOk } from "./lib/mooc-routes.js";
 import { NEED_LOGIN_KEY, readNeedLogin } from "./lib/needLogin.js";
 import { authUi } from "./lib/iconState.js";
 import { consoleUrl as buildConsoleUrl } from "./lib/loginEntry.js";
@@ -403,6 +403,8 @@ const maybeRefreshChromeUi = () => {
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg?.type !== "AUTOPILOT_OPEN" || !msg.url) return;
     if (STORE) return;
+    // 安全：消息来自页面内容脚本，url 不可信；只允许平台域名下的课程/专题详情页（防钓鱼/SSO 劫持）
+    if (!isSafeOpenUrl(String(msg.url))) return;
     const fromConsole = String(sender?.url || "").startsWith(chrome.runtime.getURL("/console.html"));
     if (sender?.tab?.id && !fromConsole) {
       void (async () => {

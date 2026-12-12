@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SUBJECT_SECTION_RE, courseIdOf, courseEntryHash, freshUrl,
-  landedUrlOk, subjectHash,
+  isSafeOpenUrl, landedUrlOk, subjectHash,
 } from '../../extension/lib/mooc-routes.js';
 
 describe('courseIdOf', () => {
@@ -80,5 +80,33 @@ describe('freshUrl / hash helpers', () => {
   it('courseEntryHash / subjectHash 拼接', () => {
     expect(courseEntryHash(10, 'abc')).toBe('#/study/course/detail/10&abc');
     expect(subjectHash('s1')).toBe('#/study/subject/detail/s1');
+  });
+});
+
+describe('isSafeOpenUrl（AUTOPILOT_OPEN 不可信 url 闸门）', () => {
+  it('放行平台课程详情页', () => {
+    expect(isSafeOpenUrl('https://mooc.ctt.cn/?ap=1#/study/course/detail/1&b1f3c2d4')).toBe(true);
+  });
+  it('放行平台专题详情页', () => {
+    expect(isSafeOpenUrl('https://mooc.ctt.cn/#/study/subject/detail/3b8b4520-7939-401e-89fc-7c8bdb62aeda')).toBe(true);
+  });
+  it('放行 SSO 带入登录态的课程入口（state 被 URL 编码）', () => {
+    const url = 'https://mooc.ctt.cn/#access_token=abc&token_type=Bearer&state=%2Fstudy%2Fcourse%2Fdetail%2F1%26cb1';
+    expect(isSafeOpenUrl(url)).toBe(true);
+  });
+  it('拒绝异站 https（钓鱼）', () => {
+    expect(isSafeOpenUrl('https://evil.example.com/#/study/course/detail/1&abc')).toBe(false);
+  });
+  it('拒绝平台域名下的非详情页（SSO/首页/登录页）', () => {
+    expect(isSafeOpenUrl('https://mooc.ctt.cn/#/home')).toBe(false);
+    expect(isSafeOpenUrl('https://mooc.ctt.cn/oauth/login?redirect=x')).toBe(false);
+  });
+  it('拒绝 http / 畸形 / 空值', () => {
+    expect(isSafeOpenUrl('http://mooc.ctt.cn/#/study/course/detail/1&abc')).toBe(false);
+    expect(isSafeOpenUrl('not a url')).toBe(false);
+    expect(isSafeOpenUrl('')).toBe(false);
+  });
+  it('拒绝子域名混淆（mooc.ctt.cn.evil.com）', () => {
+    expect(isSafeOpenUrl('https://mooc.ctt.cn.evil.com/#/study/course/detail/1&abc')).toBe(false);
   });
 });

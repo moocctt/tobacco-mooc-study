@@ -10,7 +10,7 @@ const scripts = {
 
 let failed = 0;
 // 与油猴脚本无关的公共测试：只跑一次
-const commonTests = ["login-inject.test.js", "routes.test.js", "class-finish.test.js", "release.test.js", "aes.test.js"];
+const commonTests = ["login-inject.test.js", "routes.test.js", "class-finish.test.js", "release.test.js", "aes.test.js", "userscript-parity.test.js"];
 for (const t of commonTests) {
   const r = spawnSync(process.execPath, [path.join(__dirname, t)], {
     encoding: "utf8",

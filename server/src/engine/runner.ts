@@ -2,6 +2,7 @@
 import { createEngine } from './engine.js';
 import { PlatformError } from '../platform/client.js';
 import { platformToken, setEngineRunningCheck, setLogoutHook } from '../auth/routes.js';
+import { invalidateStudyLogs } from '../platform/service.js';
 import { prisma } from '../db.js';
 
 const LOG_LIMIT = 500;
@@ -66,9 +67,10 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
   void (async () => {
     let quotaHit = false;
     let errMsg: string | undefined;
+    let token: string | undefined;   // 提到 try 外：收尾时按 token 失效学时缓存
     try {
       // 引擎闭包捕获启动时的 token 快照；401 即整体终止，重跑一次即可（代理类接口有自己的重登）
-      const token = await platformToken(userId, log);
+      token = await platformToken(userId, log);
       const engine = createEngine({ token, log });
       r.engine = engine;
       if (r.stopPending) engine.stop();   // 启动窗口内的停止请求立即生效（审计 P2-1）
@@ -86,6 +88,8 @@ export async function startRun(userId: string, courseId: string, trigger: 'manua
           endedAt: new Date(), reason, submitted: s?.totalSubmitted ?? s?.submitted ?? null,
         } }).catch(() => {});
       }
+      // 学习刚改了数据：直接失效该 token 的学时日志缓存，否则仪表盘最多 120s 仍显示旧学时
+      if (token) invalidateStudyLogs(token);
       r.running = false;
       r.startedAt = null;
     }

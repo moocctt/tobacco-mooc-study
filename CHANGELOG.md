@@ -5,181 +5,99 @@
 
 ## 未发布
 
-> 已合并但尚未升版（当前发布版为 0.0.24）。
+> 已合并但尚未升版（当前发布版为 0.0.30）。
+
+### 新功能
+
+- **userscript**: 汇总等待日志注明平台延迟汇总约15-20分钟属正常（真机实测专题层汇总节奏） ([536bdf2](https://github.com/moocctt/tobacco-mooc-study/commit/536bdf2cc3f913211d1d60199a1b4d0a9cd9cb80))
+- **userscript**: 班级结业缺口点名——必修考试/活动未通过时直接提示结业还差什么，不再只等刷新复核 ([f03656d](https://github.com/moocctt/tobacco-mooc-study/commit/f03656d6ba688f25f9fb79e3e442d715f4e848f5))
+- **userscript**: 任务模式预扫描快速锁定必修未完成课程/小节并前置学习，已学完待结算单独提示 ([ea4bbb4](https://github.com/moocctt/tobacco-mooc-study/commit/ea4bbb41ee74a4fa997f706683a502e027a166f6))
+- **userscript**: 课程库课程上报改为全字段 AES-128-ECB 加密 ([d632063](https://github.com/moocctt/tobacco-mooc-study/commit/d6320637e78e7f8fb371d2e1bccca92b73c05dea))
+
+### 修复
+
+- **userscript**: 预扫描复用注册结果时 versionId 做空值回落，与 openCourse 同形（复审指出 unattended 缺 || ""，字段缺失时会丢查询参数） ([d9781e3](https://github.com/moocctt/tobacco-mooc-study/commit/d9781e3e630e6793ce5b781c219052009cc6c271))
+- **userscript**: 登录校验探测改带真实任务参数——此前空参数恒返回 422，被当成成功而谎报「登录已验证」（Bug1 真机根因） ([3796fc9](https://github.com/moocctt/tobacco-mooc-study/commit/3796fc992269662a715a94098cf8a12c625fb014))
+- **userscript**: 预扫描误把 openCourse 三元组当 det 用导致任务模式扫描必败——改用解构并缓存注册结果供学习阶段复用（省一次 register/info 往返）；补注册 login-repair/resume-progress 进 runner ([7efcf8d](https://github.com/moocctt/tobacco-mooc-study/commit/7efcf8d92cf2cf08314d9d054008862b282e4f80))
+- **userscript**: Bug1 页面登录态与令牌不一致自愈——验证成功同步 localStorage.token 并刷新，失败清理同 access 死残留 ([9880da3](https://github.com/moocctt/tobacco-mooc-study/commit/9880da3e42afd7fe6aa5c4581a24dd54d9f7457a))
+- **userscript**: runAll 返回 pending 时安排延迟刷新，兑现“稍后刷新复核” ([ff681f9](https://github.com/moocctt/tobacco-mooc-study/commit/ff681f9b2687b710cb60e60fb1d9d1b27ab50484))
+- **userscript**: 站内 Authorization 头统一归一化为 Bearer__ ([10a0dc1](https://github.com/moocctt/tobacco-mooc-study/commit/10a0dc10108d733caee7cba310951fb9c18b46aa))
+
+### 杂务
+
+- 忽略本地审计轨迹目录 .audit/ ([b1113c8](https://github.com/moocctt/tobacco-mooc-study/commit/b1113c85800d45c9caf1bc0c976ae3dfd7f63337))
+
+## 0.0.30 — 2026-12-08
+
+### 修复
+
+- **userscript**: support class detail completion check ([0ceb1c6](https://github.com/moocctt/tobacco-mooc-study/commit/0ceb1c6958f6b6c64b63fca0c334f19157de1831))
+
+## 0.0.29 — 2026-12-08
+
+### 修复
+
+- **userscript**: confirm course completion before success ([f2a7abe](https://github.com/moocctt/tobacco-mooc-study/commit/f2a7abec40289d9284b60f61b56523b6f0f10aa2))
+
+## 0.0.28 — 2026-12-08
+
+### 新功能
+
+- add credential login to userscripts ([7757b80](https://github.com/moocctt/tobacco-mooc-study/commit/7757b803c6bcd7610a8d3409aa33f76c7ec9aa1b))
+
+### 修复
+
+- align credential login token and panel state ([15eb796](https://github.com/moocctt/tobacco-mooc-study/commit/15eb79680a23e0ef6a578b4e0fc87dd651ef3a69))
+
+## 0.0.27 — 2026-12-07
+
+### 新功能
+
+- **userscript**: 0.0.27 生活化参照加 emoji、档位迟滞与配额状态，文案全量用户化 ([aea83c0](https://github.com/moocctt/tobacco-mooc-study/commit/aea83c0f2874ff0cdfdcb5cc2d06f01770801120))
 
 ### 文档
 
-- **legal**: 新增「开发者的自守建议」章节 (#47) ([ab8e3a9](https://github.com/moocctt/tobacco-mooc-study/commit/ab8e3a93ed45c7c702936384bc902dce1ed3c1e7))
-- 新增法律风险评估文档（含企事业单位职工视角） (#46) ([c1bd897](https://github.com/moocctt/tobacco-mooc-study/commit/c1bd8970b05fb21f169330812aa0ca31ca32634c))
-- **guide**: 补全新手文档全部配图 (#45) ([14da897](https://github.com/moocctt/tobacco-mooc-study/commit/14da897029e83b46ed2b2f103df89d9e88af3fb5))
-- **guide**: 小白文档补充全流程截图 (#44) ([8cfee1f](https://github.com/moocctt/tobacco-mooc-study/commit/8cfee1fcf76b73702a9718fb72c332e2d7e47b40))
-- 班级任务说明泛化——所有班级类任务（培训班）均自动展开，不限专卖学习 (#43) ([3ebc90a](https://github.com/moocctt/tobacco-mooc-study/commit/3ebc90ac4a0c253569a60fc09dcfe5c566e6602f))
+- record credential login pitfalls ([7565c5e](https://github.com/moocctt/tobacco-mooc-study/commit/7565c5ed42aff208b29948a65af46b037ad7627c))
+
+## 0.0.26 — 2026-12-06
+
+### 修复
+
+- **userscript**: hover/active 按钮色跟随主题派生，消除红色主题下的绿色裂色 ([2788c3f](https://github.com/moocctt/tobacco-mooc-study/commit/2788c3fb55c014007187614df1c3046c7981854f))
+- **userscript**: 面板底部版本与快刷主动风险提醒 ([c36a40c](https://github.com/moocctt/tobacco-mooc-study/commit/c36a40c9396921797f5039e42ab35b01b30c34a5))
+- **userscript**: 0.0.26——只刷必修、总剩余生活化参照、点击式文案与配额/多开提醒 ([5dcfa37](https://github.com/moocctt/tobacco-mooc-study/commit/5dcfa37da406c38604f502c9baf97799100546e7))
+
+### 文档
+
+- move skills testing guide to skill branch ([ec46920](https://github.com/moocctt/tobacco-mooc-study/commit/ec46920e0cf7f271d07b037adc93ddc3bddbee6a))
+- 研究并成文 skills 的测试与迭代优化方法 ([269b77f](https://github.com/moocctt/tobacco-mooc-study/commit/269b77fa7d913cf244d4186960dd1acabfc46f84))
+
+## 0.0.25 — 2026-12-05
+
+### 新功能
+
+- **release**: 版本发布自动化（bump + 徽章 + 提交 + 脚本猫即时同步） (#53) ([c655306](https://github.com/moocctt/tobacco-mooc-study/commit/c6553064ad5a0ccc0cf8365d9e0e9d16d394c59e))
+- **ui**: 生活化参照移到按钮总进度处（0.0.25） (#49) ([a1da52d](https://github.com/moocctt/tobacco-mooc-study/commit/a1da52df1f4ecb7d30da0212ef26a5a1f8b5dee3))
+
+### 修复
+
+- **readme**: GreasyFork 版本徽章数据源改用 jsDelivr（shields 拉 raw 受限，实测 resource not found） (#52) ([31af29e](https://github.com/moocctt/tobacco-mooc-study/commit/31af29e08b0b8417370c5df70040a88e25667064))
+
+### 文档
+
+- **readme**: 版本徽章对齐样式并链接到脚本站详情页 (#54) ([2a568dd](https://github.com/moocctt/tobacco-mooc-study/commit/2a568ddfa9b63780fd70d6aaa28e41eef7572ad9))
+- **faq**: 补充面板 [诊断] 日志说明 (#50) ([df53cf4](https://github.com/moocctt/tobacco-mooc-study/commit/df53cf49ca5f8b6ab28dd5a0227719846d1e4568))
 
 ### 其他
 
-- docs+fix: 小白友好文档重写、README 原理加深、专题 link-pc 路由识别 (#42) ([dcf25d6](https://github.com/moocctt/tobacco-mooc-study/commit/dcf25d6b48b4940cb95d02abbd0ae0b0a49b9f44))
+- 新增脚本站版本徽章 (#51) ([79faa3c](https://github.com/moocctt/tobacco-mooc-study/commit/79faa3c4eeb3a349b545fa84c131311943314bee))
 
 ## 0.0.24 — 2026-12-05
 
-### 其他
-
-- 0.0.24 —— 边界加固与性能打磨 (#41) ([8cb7397](https://github.com/moocctt/tobacco-mooc-study/commit/8cb7397084a39b23da53c2f124c7e66d5bcc16b1))
-
-## 0.0.23 — 2026-12-01
-
-### 新功能
-
-- 终报 flush=true 结算专题，班级任务自动展开，面板主题采样 (0.0.23) ([5cd7ca4](https://github.com/moocctt/tobacco-mooc-study/commit/5cd7ca44fb0cb2c07e41ee1bee76c2985ea3e3c7))
-
 ### 修复
 
-- **study**: 学时已满但缺终报时补发 flush=true，消除误报未入账 (#40) ([e42124f](https://github.com/moocctt/tobacco-mooc-study/commit/e42124f5d5234a70407e7dd99cf7554fd5f12272))
-
-### 文档
-
-- 分标题恢复纯文本 H2，撤下章节横幅图 (#38) ([c70333b](https://github.com/moocctt/tobacco-mooc-study/commit/c70333b141e65540ecc2234a2ec0a76e24831f93))
-- **visual**: 发布页文档装修：专属头图与章节横幅 (#37) ([8679f82](https://github.com/moocctt/tobacco-mooc-study/commit/8679f82f25e00421bb3d2362896562e865405872))
-- README 以原理为主，发布页文案聚焦使用、FAQ 与风险 ([99947fa](https://github.com/moocctt/tobacco-mooc-study/commit/99947fae0f0030f991da5198f4d71c78e584d571))
-
-### 杂务
-
-- .impeccable/ 本地设计稿不入库 (#39) ([417b976](https://github.com/moocctt/tobacco-mooc-study/commit/417b9763b3492ed2fdcc630d56f8923b628d70dd))
-
-## 0.0.22 — 2026-11-21
-
-### 修复
-
-- **auth**: 占位登录态不再被当成已登录 (#32) ([a5b73ba](https://github.com/moocctt/tobacco-mooc-study/commit/a5b73bac8ff50e243eedef9319fae77f0f280c4d))
-
-### 文档
-
-- 补充真实测试多阶段截图并脱敏 (#35) ([bf8cebd](https://github.com/moocctt/tobacco-mooc-study/commit/bf8cebd9884fe61e6d341aa3818e01a2e4881730))
-- 使用真实账号截图并脱敏 (#34) ([61b7105](https://github.com/moocctt/tobacco-mooc-study/commit/61b71050fac0460b511d31eddd61f8ad11b0c8b9))
-- 优化截图位置并替换运行态截图 (#33) ([cf76193](https://github.com/moocctt/tobacco-mooc-study/commit/cf7619380ad1062290049b79da88746181e83393))
-
-## 0.0.21 — 2026-11-19
-
-### 新功能
-
-- **ui**: 优化面板文案与视觉，并恢复导航栏取色 (#31) ([262f091](https://github.com/moocctt/tobacco-mooc-study/commit/262f091b8cda537dcd52b3367c65f8accfe41f69))
-
-## 0.0.20 — 2026-11-19
-
-### 修复
-
-- 核验服务端学时，未入账停止空转 (#30) ([3eb8264](https://github.com/moocctt/tobacco-mooc-study/commit/3eb8264e1af3480c82fc3f4c4a2b5d1136ebac29))
-
-## 0.0.19 — 2026-11-18
-
-### 修复
-
-- 快刷剩余时长停滞不再观察阻塞 (#29) ([d7d46d7](https://github.com/moocctt/tobacco-mooc-study/commit/d7d46d7f25fee58c6f8938dca4cf32f7a9582111))
-
-## 0.0.18 — 2026-11-18
-
-### 修复
-
-- 快刷停滞不再停，无人值守停止同步暂停播放 (#28) ([9c70561](https://github.com/moocctt/tobacco-mooc-study/commit/9c70561e1ab45a58316231d2c76ffefbb42adbd4))
-
-## 0.0.17 — 2026-11-18
-
-### 新功能
-
-- **ui**: 折叠面板仍显示状态与进度 (#27) ([c9db5b7](https://github.com/moocctt/tobacco-mooc-study/commit/c9db5b75173547345430267e2cf2fa8c430f83a6))
-
-## 0.0.16 — 2026-11-18
-
-### 新功能
-
-- **ui**: 运行时按钮悬停显示停止 (#26) ([1ab3b13](https://github.com/moocctt/tobacco-mooc-study/commit/1ab3b130ed511784e6e46bd72d673cb129c32d8e))
-
-## 0.0.15 — 2026-11-18
-
-### 新功能
-
-- **ui**: 快刷脚本不显示剩余时间 (#25) ([3842e87](https://github.com/moocctt/tobacco-mooc-study/commit/3842e878bf14061831cb737393f4a64602843c83))
-
-## 0.0.14 — 2026-11-18
-
-### 修复
-
-- **ui**: 快速模式首轮也显示 ETA (#24) ([df60384](https://github.com/moocctt/tobacco-mooc-study/commit/df6038405ee2bf9f4ac961b7f9f48c8e9193e411))
-
-## 0.0.13 — 2026-11-18
-
-### 新功能
-
-- **ui**: 剩余时间加上生活化参照 (#23) ([0a832c7](https://github.com/moocctt/tobacco-mooc-study/commit/0a832c7e142e683eece60d34329bb3c89acd22ee))
-
-## 0.0.12 — 2026-11-18
-
-### 修复
-
-- **auth**: review-loop 修复与鉴权回归测试 (#22) ([7f69932](https://github.com/moocctt/tobacco-mooc-study/commit/7f699328985282a3db8a04f5f912e970cd5a0360))
-
-## 0.0.11 — 2026-11-18
-
-### 重构
-
-- **auth**: 移除账密保存与自动重登，只用页面登录态 (#21) ([c61ad02](https://github.com/moocctt/tobacco-mooc-study/commit/c61ad025490914da70249bf068d01bbd5207622a))
-
-## 0.0.10 — 2026-11-18
-
-### 杂务
-
-- **panel**: 移除面板深色主题 (#20) ([b4361ed](https://github.com/moocctt/tobacco-mooc-study/commit/b4361ed097ab21e675f9562f25ddefc5f0a1f908))
-
-## 0.0.9 — 2026-11-18
-
-### 修复
-
-- **unattended**: 从课程详情页启动时不再跳过播放页，播到底后等平台结算 (#19) ([69017d8](https://github.com/moocctt/tobacco-mooc-study/commit/69017d83fe3d72c01c4b03c264f1e796c0fa57de))
-
-## 0.0.8 — 2026-11-18
-
-### 修复
-
-- **unattended**: 副行进度跟随播放器而不是平台记录位置 (#18) ([fd72e8e](https://github.com/moocctt/tobacco-mooc-study/commit/fd72e8e03b3607e1ddc916a94e73e71b6f1d77fd))
-
-## 0.0.7 — 2026-11-17
-
-### 修复
-
-- **unattended**: 副行改「已播」并按 1:1 剩余时间显示 ETA (#17) ([4fc556d](https://github.com/moocctt/tobacco-mooc-study/commit/4fc556de8568c2ce09a09023e7e4b84150f75459))
-
-## 0.0.6 — 2026-11-17
-
-### 新功能
-
-- **unattended**: 只驱动页面真实播放，不代报任何进度 (#16) ([a0d596e](https://github.com/moocctt/tobacco-mooc-study/commit/a0d596e7992a268d50eb2337eccbd169e723f814))
-
-## 0.0.5 — 2026-11-16
-
-### 新功能
-
-- **ci**: 用 GitHub Actions 自动生成 CHANGELOG (#14) ([9839020](https://github.com/moocctt/tobacco-mooc-study/commit/983902008ec8cff7ec3b005045bc513d306d6ab6))
-
-### 修复
-
-- **ci**: 修 changelog 的两处误判 (#15) ([9c0cc92](https://github.com/moocctt/tobacco-mooc-study/commit/9c0cc9209822adede4bfa6de69000e8ac21f3d60))
-- 修幽灵锁误报与停止按钮文案滞后 (#13) ([f84da08](https://github.com/moocctt/tobacco-mooc-study/commit/f84da087e49bdb6d8f0ab3af0bc53115bbc91705))
-
-### 样式
-
-- **panel**: 精修面板视觉与信息层级 (#6) ([99d4696](https://github.com/moocctt/tobacco-mooc-study/commit/99d4696286ff688816f88c40419a0011090a7460))
-
-## 0.0.4 — 2026-11-16
+- **progress**: 恢复连续性 + 剩余时间简化 (#48) ([6566f5a](https://github.com/moocctt/tobacco-mooc-study/commit/6566f5aa0be353d370d41c4e1709ad9b83ed2236))
 
 ### 其他
 
-- 面板改版：去掉进度条，按钮底色直接表示总进度 (#5) ([f0b7c02](https://github.com/moocctt/tobacco-mooc-study/commit/f0b7c02a36ba69222d8fe66e270cea61cf83a7ef))
-
-## 0.0.1 — 2026-11-14
-
-### 新功能
-
-- **panel**: 面板改为「进度区 / 按钮 / 日志区」三段布局 (#3) ([ae12e4d](https://github.com/moocctt/tobacco-mooc-study/commit/ae12e4d990da9798cf69075a15688fd3d4df9d7f))
-
-### 其他
-
-- Initial commit ([5519d24](https://github.com/moocctt/tobacco-mooc-study/commit/5519d24c28798bc297b3526142ec50bf6ae2b26a))
+- 烟草网络学院 · 学习助手 v0.0.24（单提交快照，历史已清理） ([c6eb2c3](https://github.com/moocctt/tobacco-mooc-study/commit/c6eb2c30ba3476144e569bcca1b2606f2291328b))

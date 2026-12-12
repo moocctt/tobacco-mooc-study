@@ -98,6 +98,22 @@ function detectLoginWall(input) {
   if (LOGIN_ROUTE_RE.test(href) && !/#\/study\//.test(href)) return "\u5E73\u53F0\u8DF3\u8F6C\u5230\u767B\u5F55\u9875";
   return "";
 }
+// detectLoginWall 要读 body.innerText（强制 layout）并逐个测试可见性，代价和页面正文成正比。
+// 驱动每 2s 调一次没必要重算：按 key（当前 URL）记忆 ttlMs，URL 一变立即重算。
+function createWallProbe({ read, key, ttlMs = 15e3, now = Date.now }) {
+  // read 在缓存未命中时才被调用：调用方应把「读 DOM」放进 read，而不是在外面先读好再传进来。
+  if (typeof read !== 'function') throw new Error('createWallProbe 需要 read');
+  if (typeof key !== 'function') throw new Error('createWallProbe 需要 key');
+  let cache = { key: null, at: 0, val: '' };
+  return (input) => {
+    const k = String(key());
+    const t = now();
+    if (cache.key === k && t - cache.at < ttlMs) return cache.val;
+    const val = String(read(input) || '');
+    cache = { key: k, at: t, val };
+    return val;
+  };
+}
 function wallBannerVisible(wall, activeKey, knownKeys) {
   if (!wall || wall.dismissed) return false;
   if (!wall.account) return true;
@@ -106,6 +122,7 @@ function wallBannerVisible(wall, activeKey, knownKeys) {
 }
 export {
   NEED_LOGIN_KEY,
+  createWallProbe,
   clearNeedLogin,
   detectLoginWall,
   isLoginWallError,

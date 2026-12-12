@@ -176,6 +176,11 @@
           resetAuthHalt();
         }
       });
+      try {
+        const api0 = globalThis.browser || globalThis.chrome;
+        api0?.storage?.onChanged?.addListener?.(() => invalidateApSnap());
+      } catch {
+      }
       setInterval(() => {
         if (document.visibilityState === "visible") send();
       }, 3e4);
@@ -225,7 +230,25 @@
   };
   var drivingAccount = "";
   var NEED_LOGIN_STATUS = (why) => `\u767B\u5F55\u6001\u5DF2\u5931\u6548\uFF08${why}\uFF09\uFF0C\u503C\u5B88\u5DF2\u505C\u6B62 \xB7 \u8BF7\u91CD\u65B0\u626B\u7801\u6216\u8D26\u5BC6\u767B\u5F55`;
-  var loginWallNow = () => detectLoginWall({
+  // ../../tmp/build/src/lib/needLogin.ts —— createWallProbe（按 URL 记忆 15s，见该文件注释）
+  function createWallProbe({ read: read2, key: key2, ttlMs = 15e3, now = Date.now }) {
+    let cache = { key: null, at: 0, val: "" };
+    return (input) => {
+      const k = String(key2());
+      const t = now();
+      if (cache.key === k && t - cache.at < ttlMs) return cache.val;
+      const val = String(read2(input) || "");
+      cache = { key: k, at: t, val };
+      return val;
+    };
+  }
+  // 登录墙探测要读 body.innerText（强制 layout）并测可见性，每 2s 重算太贵；按 URL 记忆，
+  // SPA 换 URL 立即重算，401 走 saw401 分支不依赖这里，登录墙最迟 15s 被发现。
+  var loginWallNow = createWallProbe({
+    key: () => location.href,
+    read: () => detectLoginWall(loginWallInput())
+  });
+  var loginWallInput = () => ({
     href: location.href,
     hash: location.hash,
     pathname: location.pathname,
@@ -637,6 +660,18 @@
     }
   };
   var driving = false;
+  // 每 2s 一次的 driveOnce 原本都要 await 一次 storage.local.get（30 次/分钟、跨进程 IPC）。
+  // 改成快照缓存：storage.onChanged 立即失效、另有 10s 硬顶；朝令夕改的场景（开关/切账号）当天生效，
+  // 稳态窗口内不再每 tick 读一次存储。
+  // 首次 tick 必然全新读取（快照从 null 开始），商店版标记由 SW 启动时写入、早于任何页面脚本，
+  // 所以不存在「先把 storeBuild 读成 false 再缓存 10s」的窗口。
+  var AP_SNAP_TTL_MS = 1e4;
+  var apSnap = null;
+  var apSnapAt = 0;
+  var invalidateApSnap = () => {
+    apSnap = null;
+    apSnapAt = 0;
+  };
   // 驱动体里的 await 会因扩展重载（api 变 undefined）/页面跳转而抛错；调用点都是 void driveOnce()，
   // 不接住就是每 2s 一次未处理 rejection（控制台刷屏、状态也不更新）。接住并限流提示，30s 只报一次。
   var driveErrAt = 0;
@@ -654,7 +689,11 @@
     driving = true;
     try {
     const api = globalThis.browser || globalThis.chrome;
-    const got = await api?.storage?.local?.get?.([AP.on, AP.at, AP.tab, AP.account, "mooc.storeBuild"]);
+    if (!apSnap || Date.now() - apSnapAt > AP_SNAP_TTL_MS) {
+      apSnap = (await api?.storage?.local?.get?.([AP.on, AP.at, AP.tab, AP.account, "mooc.storeBuild"])) || {};
+      apSnapAt = Date.now();
+    }
+    const got = apSnap;
     // 商店版构建会在 SW 启动时写入标记: 内容脚本驱动是能力层门控, 不能只靠 UI 藏入口
     if (got?.["mooc.storeBuild"]) return;
     const on = !!got?.[AP.on];
